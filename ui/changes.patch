@@ -51,37 +51,43 @@ index 13e5696..964c539 100644
  	}
  }
 diff --git a/ui/apps/chat/src/app.css b/ui/apps/chat/src/app.css
-index 1fc7bb0..f4ab9a9 100644
+index 1fc7bb0..8545641 100644
 --- a/ui/apps/chat/src/app.css
 +++ b/ui/apps/chat/src/app.css
-@@ -494,3 +494,49 @@ html[data-app-open='opening'] .app-open-fade {
+@@ -494,3 +494,74 @@ html[data-app-open='opening'] .app-open-fade {
  		animation: none;
  	}
  }
 +
 +
 +/* Colour themes, picked in Settings > Colours: each tints the page and gives the buttons its hue */
-+:root[data-colours='ocean'] {
++:root[data-colours='ocean'],
++[data-colour='ocean'] {
 +	--tint-h: 240;
 +	--tint-c: 0.13;
 +}
-+:root[data-colours='violet'] {
++:root[data-colours='violet'],
++[data-colour='violet'] {
 +	--tint-h: 295;
 +	--tint-c: 0.17;
 +}
-+:root[data-colours='forest'] {
++:root[data-colours='forest'],
++[data-colour='forest'] {
 +	--tint-h: 155;
 +	--tint-c: 0.11;
 +}
-+:root[data-colours='sunset'] {
++:root[data-colours='sunset'],
++[data-colour='sunset'] {
 +	--tint-h: 45;
 +	--tint-c: 0.15;
 +}
-+:root[data-colours='rose'] {
++:root[data-colours='rose'],
++[data-colour='rose'] {
 +	--tint-h: 5;
 +	--tint-c: 0.17;
 +}
-+:root[data-colours='gold'] {
++:root[data-colours='gold'],
++[data-colour='gold'] {
 +	--tint-h: 85;
 +	--tint-c: 0.12;
 +}
@@ -103,6 +109,25 @@ index 1fc7bb0..f4ab9a9 100644
 +	--surface-code: oklch(0.235 0.022 var(--tint-h));
 +	--line-focus: oklch(0.66 var(--tint-c) var(--tint-h));
 +	--action-primary: oklch(0.79 calc(var(--tint-c) * 0.75) var(--tint-h));
++}
++
++/* Every colour button wears its own colour; the chosen one is filled completely */
++button.colour-choice[data-colour] {
++	--tint-l: 0.86;
++	background: oklch(var(--tint-l) calc(var(--tint-c, 0) * 0.6) var(--tint-h, 0)) !important;
++	color: oklch(0.27 calc(var(--tint-c, 0) * 0.6) var(--tint-h, 0)) !important;
++}
++button.colour-choice[data-colour]:hover {
++	--tint-l: 0.79;
++}
++button.colour-choice[data-colour][data-state='on'] {
++	background: oklch(0.49 var(--tint-c, 0) var(--tint-h, 0)) !important;
++	color: white !important;
++}
++button.colour-choice[data-colour='plain'] {
++	--tint-c: 0;
++	--tint-h: 0;
++	--tint-l: 0.95;
 +}
 diff --git a/ui/apps/chat/src/app.html b/ui/apps/chat/src/app.html
 index 7171b86..ffbf880 100644
@@ -397,6 +422,25 @@ index 7f46f88..6c9018c 100644
  	<!-- a phone reaches search from a round key across from the logo, in place of the
  	     Search row among the sidebar's actions -->
  	{#if isOnMobile}
+diff --git a/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatEssentials.svelte b/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatEssentials.svelte
+index 6f1a76b..029e2cd 100644
+--- a/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatEssentials.svelte
++++ b/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatEssentials.svelte
+@@ -62,7 +62,13 @@
+ 						value={String(localConfig[field.key] ?? '')}
+ 					>
+ 						{#each field.options ?? [] as option (option.value)}
+-							<ToggleGroup.Item aria-label={option.label} title={option.label} value={option.value}>
++							<ToggleGroup.Item
++								aria-label={option.label}
++								class={field.key === SETTINGS_KEYS.COLOURS ? 'colour-choice' : ''}
++								data-colour={field.key === SETTINGS_KEYS.COLOURS ? option.value : undefined}
++								title={option.label}
++								value={option.value}
++							>
+ 								{#if option.icon}
+ 									<option.icon class={ICON_CLASS_DEFAULT} />
+ 								{:else}
 diff --git a/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte b/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte
 index 287e898..bac723b 100644
 --- a/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte
