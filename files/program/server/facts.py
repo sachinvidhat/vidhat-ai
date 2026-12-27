@@ -78,11 +78,21 @@ def exact(n, base, found, q):
     )
 
 
+def newest(plan):
+    """(year of the newest one by the calendar, year the model wrote) for things that come back every few years."""
+    m = re.search(r"REPEATS:[^|\n]+\|\D*(\d{1,2})\D*\|\D*((?:19|20)\d\d)", plan)
+    if not m or not int(m[1]):
+        return 0, 0
+    every, known, now = int(m[1]), int(m[2]), time.localtime().tm_year
+    return (known + (now - known) // every * every, known) if known <= now else (0, 0)
+
+
 def careful(n, body, q, step, aim=None):
     """Sources first, then an answer written from them, then a check of that answer. Only the checked text is returned."""
     ms = body["messages"]
     base = ms[0]["content"]
     slow = RUN.cpu
+    body_q = q
     room = (
         6000 if slow else 27000
     )  # on the processor every page read costs a minute, so read less and skip the thinking pass. The proof of each sentence always stays
@@ -95,8 +105,8 @@ def careful(n, body, q, step, aim=None):
         n,
         [{"role": "system", "content": PLAN.replace("{now}", time.strftime("%d %B %Y"))}]
         + talk[:-1]
-        + [{"role": "user", "content": "Last message: " + q + "\n\nReply with the six lines."}],
-        330,
+        + [{"role": "user", "content": "Last message: " + q + "\n\nReply with the seven lines."}],
+        380,
         temp=0,
     )
     where = re.search(r"WHERE:\W*(HERE|NONE|WEB)\b", p)
@@ -107,8 +117,13 @@ def careful(n, body, q, step, aim=None):
         aim.update(where=where, asks=asks)
     if where != "WEB":  # the web does not know the user's files or this chat
         return PASS
-    if len(asks) > 5 and len(talk) > 1:  # from here on the question stands on its own
+    year, old = newest(p)
+    if len(asks) > 5 and (len(talk) > 1 or year):  # from here on the question stands on its own
         q = asks
+    if year:  # the model only knows the ones up to its training: the calendar knows better
+        p, q = (re.sub(rf"\b{old}\b", str(year), t) for t in (p, q))
+        p = re.sub(r"(?m)^(WEB: .+)$", lambda m: m[1] if str(year) in m[1] else f"{m[1]} {year}", p)
+        q += f" (By the calendar the newest one is that of {year}. Answer about {year} if the sources show it was held, otherwise about the one before.)"
     second = ""
     if websearch.strict(q) and not PAST.search(q):  # nothing about the user's own case leaves this PC
         step("Reading the official page")
@@ -154,13 +169,16 @@ def careful(n, body, q, step, aim=None):
         if rest and (left < 0 or len(rest) >= 40):
             break
         rest.insert(0, m)
+    if rest and q != body_q:  # the short follow-up, said in full
+        rest[-1] = {**rest[-1], "content": f"{body_q}\n\n(Meant is: {q})"}
     claim = re.search(r"ASSUMES:\s*(.+)", p)
     claim = claim[1].strip(' *<>"-—') if claim else ""
     doubt = ""
     if (
         not OPENQ.match(q)
         and 3 < len(claim.split()) < 17
-        and all(k.lower() in q.lower() for k in names(claim))
+        and names(claim)
+        and all(k.lower() in body_q.lower() for k in names(claim))
         and not re.match(r"(none|n/a|no claim|dash|there (is|are|was|were)\b)", claim, re.I)
         and len(re.findall(r"^\[[^\]\n]+\] https?://(?!en\.wikipedia)", found, re.M))
         >= 3  # with few sources, silence proves nothing
@@ -256,9 +274,11 @@ def careful(n, body, q, step, aim=None):
     silent = len(a.split()) < 45 and re.search(
         r"(do(es)?|did) not (state|mention|say|give|contain|specify|provide|include)|could not (confirm|find)", a, re.I
     )
+    years = [int(y) for y in re.findall(r"\b20\d\d\b", q)]
+    recent = bool(year) or max(years, default=0) >= time.localtime().tm_year - 1  # newer than what the model learned
     thin = not empty and not silent and weak >= 0.4 and len(a.split()) < 60  # the proof left only a scrap of the answer
     if (
-        (empty or silent or thin) and not doubt and not NAMED.search(q)
+        (empty or silent or thin) and not doubt and not NAMED.search(q) and not recent
     ):  # say what the AI knows itself, and say plainly that it is not proven
         step("Not in the sources, asking the AI's own memory")
         k = think(
@@ -270,11 +290,17 @@ def careful(n, body, q, step, aim=None):
                     + "\n\nAnswer from your own knowledge in at most 90 words. If you are not sure, or if you do not clearly know the exact thing asked about, reply only: UNKNOWN",
                 }
             ]
-            + rest[-1:],
+            + [{"role": "user", "content": q}],
             400,
             False,
             0.1,
         )
+        if re.search(
+            r"(do|does) not have (access|real|live)|real.?time|cannot confirm|please (specify|clarify)|would you like|as an ai|let me know",
+            k,
+            re.I,
+        ):
+            k = ""  # talk about itself is no answer
         if k and "UNKNOWN" not in k and thin:
             a += "\n\n**Not proven, from the AI's own memory, so check it:** " + k
         elif k and "UNKNOWN" not in k:

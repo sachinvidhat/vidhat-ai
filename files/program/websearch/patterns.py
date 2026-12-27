@@ -3,7 +3,7 @@
 import re
 
 NOW = re.compile(
-    r"\b(now|today|current(ly)?|latest|recent(ly)?|this (week|month|year)|still|price|rate|news|who is the|ceo|president|prime minister|minister|chief|captain|champion|won|winner|202[5-9]|203\d)\b",
+    r"\b(now|today|current(ly)?|last|latest|recent(ly)?|this (week|month|year)|still|price|rate|news|who is the|ceo|president|prime minister|minister|chief|captain|champion|won|winner|202[5-9]|203\d)\b",
     re.I,
 )
 SKY = {

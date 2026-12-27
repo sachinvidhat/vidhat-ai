@@ -45,6 +45,48 @@ def self_evident(claim, sents):
     return None
 
 
+MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+
+
+def in_one_source(claim, blocks):
+    """A long sentence joins facts that no single run of words in the source holds. It stands if ONE source has every name and number of it,
+    and one passage there has its verdict, its other telling words, most of its names and every number that is not part of the date.
+    """
+    N = {flat(k) for k in names(claim)} - {""}
+    low = claim.lower().replace(",", "")
+    dates = set(re.findall(r"\b(?:19|20)\d\d\b", low)) | {
+        d for a, b in re.findall(rf"\b(\d{{1,2}}) {MONTH}|{MONTH} (\d{{1,2}})\b", low) for d in (a, b) if d
+    }
+    month = {m[:3] for m in re.findall(rf"\b{MONTH}\b", low)}
+    who = {k for k in N if not k[0].isdigit() and k[:3] not in month}
+    exact = {k for k in N if k[0].isdigit()} - dates
+    W = {x[:5] for x in re.findall(r"[a-z]{4,}", low) if x not in FILL} - {k[:5] for k in N}
+    first = re.match(r"[\s*_\-•\"']*([A-Z][a-z]{2,})", claim)  # the subject often is the first word
+    if first and not re.match(
+        r"(The|This|That|These|Those|His|Her|Its|Their|They|She|After|Although|Before|During|When|While|With|From|According|However|Both|Since|Then|Also|Under|Over|About|Around|One|Two|Three|For|And|But|Its)$",
+        first[1],
+    ):
+        who.add(first[1].lower())
+        N.add(first[1].lower())
+    if len(who) < 2:
+        return False
+    for f in blocks:
+        if not all(k in f for k in N):
+            continue
+        for k in who:
+            for hit in list(re.finditer(re.escape(k), f))[:40]:
+                near = f[max(0, hit.start() - 300) : hit.start() + 420]
+                if (
+                    sum(x in near for x in who) >= len(who) * 0.6
+                    and all(x in near for x in exact)
+                    and sum(x in near for x in W) >= len(W) * 0.6
+                    and decided(claim, near)
+                    and bool(NEG.search(claim)) <= bool(NEG.search(near))
+                ):
+                    return True
+    return False
+
+
 def prune(a, bad):
     """Takes unproven sentences out, then tidies up empty bullets and headings with nothing under them."""
     cut = []
@@ -130,6 +172,7 @@ def prove(n, base, rest, found, a, quotes=None, keep=False, lost=None, advice=Fa
     )
     src = flat(found)
     known = nums(found)
+    blocks = [flat(x) for x in re.split(r"\n\n(?=\[)", found)]
     got = {int(x): y.strip(" \"'“”.") for x, y in re.findall(r"^\W*(\d+)\W*\|\s*(.+)$", t, re.M)}
     bad = []
     for i, m in enumerate(parts, 1):
@@ -167,7 +210,7 @@ def prove(n, base, rest, found, a, quotes=None, keep=False, lost=None, advice=Fa
             and sum(flat(k) in src for k in N) >= len(N) * 0.8
         ):
             ok = True  # research: every figure and nearly every name is in what was read, only the wording is the writer's own
-        if not ok:
+        if not ok and not in_one_source(said, blocks):
             bad.append(m)
         elif len(w) >= 3 and quotes is not None:
             quotes.append(y)

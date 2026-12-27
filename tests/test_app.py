@@ -123,6 +123,37 @@ class Messages(unittest.TestCase):
         self.assertFalse(os.path.exists(folder))
 
 
+class Proof(unittest.TestCase):
+    SOURCE = [
+        "cricket world cup final 2023 the final was played at the narendra modi stadium in ahmedabad on 19 november 2023 australia won by six wickets against india travis head scored 137 runs",
+        "france lost to argentina in the 2022 final after a 3-3 draw messi scored twice",
+    ]
+
+    def test_long_true_sentence_stands(self):
+        from server.proof import in_one_source as ok
+
+        self.assertTrue(ok("Australia won the 2023 World Cup by beating India by six wickets in Ahmedabad on November 19, 2023.", self.SOURCE))
+
+    def test_wrong_ones_fall(self):
+        from server.proof import in_one_source as ok
+
+        for t in (
+            "Australia lost the 2023 World Cup final to India in Ahmedabad on November 19, 2023.",
+            "Australia won the 2023 final against Pakistan in Ahmedabad by six wickets.",
+            "In the final for Australia against India, Travis Head scored 157 runs in Ahmedabad.",
+            "Argentina won the final against India in Ahmedabad.",
+        ):
+            self.assertFalse(ok(t, self.SOURCE), t)
+
+    def test_newest_by_the_calendar(self):
+        import time
+        from server.facts import newest
+
+        y = time.localtime().tm_year
+        self.assertEqual(newest(f"REPEATS: Cup | every 4 years | {y - 5}"), (y - 1, y - 5))
+        self.assertEqual(newest("REPEATS: -"), (0, 0))
+
+
 class Risk(unittest.TestCase):
     def test_what_asks_first(self):
         for code in ('os.remove(r"C:\\Users\\a\\b.txt")', 'shutil.move(os.path.expanduser("~/x"), "y")', "reg add HKCU\\x", "format D:"):
