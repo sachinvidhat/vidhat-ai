@@ -135,7 +135,7 @@
         "n-gpu-layers": "99",
         "n-cpu-moe": "40",
         "fit": "off",
-        "moe-cache-mib": "2200",
+        "moe-cache-mib": "1600",
         "lazy-mode": "on",
         "reasoning-budget": "2500",
         "temp": "0.7",

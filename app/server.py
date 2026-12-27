@@ -404,7 +404,7 @@ class Runner:
             opts = {k: v for k, v in {**opts, **big}.items() if v is not None}
         if tight:  # other programs use the graphics card as well: take much less of it
             if "moe-cache-mib" in opts:
-                opts["moe-cache-mib"] = str(int(opts["moe-cache-mib"]) // 3)
+                opts["moe-cache-mib"] = str(int(opts["moe-cache-mib"]) // 2)
             else:
                 opts = {**{k: v for k, v in opts.items() if k not in ("n-gpu-layers", "fit")}, "fit-target": "1500"}
         for k, v in opts.items():
