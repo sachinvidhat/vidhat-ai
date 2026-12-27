@@ -1661,7 +1661,7 @@ def sort_asks(n, ms):
         ms[-1].get("role") == "user"
         and W < 60
         and re.search(
-            r"\b(go on|continue|carry on|resume|go ahead|start)\b.{0,30}\b(tasks?|project|plan|spec)\b|\b(run|start|use) (the |my )?(\S+ ){0,4}work ?flow\b|\bwork ?flow (called|named)\b.{0,40}\brun\b",
+            r"\b(go on|continue|carry on|resume|go ahead) (with )?.{0,30}\b(tasks?|project|plan|spec)\b|\b(start|do) the (rest of the )?tasks\b|\b(run|start|use) (the |my )?(\S+ ){0,4}work ?flow\b|\bwork ?flow (called|named)\b.{0,40}\brun\b",
             q,
             re.I,
         )
