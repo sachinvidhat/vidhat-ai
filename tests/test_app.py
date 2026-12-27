@@ -1,0 +1,91 @@
+"""Checks that need no model, no graphics card and no internet."""
+import json, os, sys, tempfile, unittest, zipfile
+
+APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app")
+sys.path.insert(0, APP)
+import abilities, documents, pc_tools, setup  # noqa: E402
+
+
+class Setup(unittest.TestCase):
+    def setUp(self):
+        with open(os.path.join(APP, "models.json"), encoding="utf-8") as f:
+            self.catalog = json.load(f)
+
+    def choice(self, vram, ram, disk):
+        return setup.plan({"vram": vram, "ram": ram, "disk": disk}, self.catalog)
+
+    def test_small_pc_gets_one_small_model(self):
+        self.assertEqual(self.choice(0, 8, 40)["main"]["name"], "qwen3-vl-4b")
+
+    def test_middle_pc(self):
+        self.assertEqual(self.choice(6, 16, 100)["main"]["name"], "ornith-9b")
+
+    def test_strong_pc_gets_the_jobs_model(self):
+        self.assertEqual(set(self.choice(6, 32, 300)), {"main", "fast", "voice", "jobs"})
+
+    def test_little_disk_space_leaves_the_jobs_model_out(self):
+        self.assertNotIn("jobs", self.choice(6, 32, 60))
+
+    def test_never_fills_the_disk(self):
+        for disk in range(5, 200, 5):
+            chosen = self.choice(6, 32, disk)
+            self.assertLessEqual(sum(m["gb"] for m in chosen.values()), max(0, disk - setup.KEEP_FREE))
+
+
+class Documents(unittest.TestCase):
+    def test_table_list_and_escaping(self):
+        page = documents.to_html("# A & B\n\n- one\n- **two**\n\n| x | y |\n|---|---|\n| 1 | <2> |")
+        self.assertIn("<h1>A &amp; B</h1>", page)
+        self.assertIn("<li><b>two</b></li>", page)
+        self.assertIn("<td>&lt;2&gt;</td>", page)
+
+
+class Abilities(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        names = {"SKILLS": "Skills", "FLOWS": "Workflows", "MEMORY": "Memory.md", "SERVERS": "MCP tools.json", "SWITCHES": "Switches.json"}
+        for k, v in names.items():
+            setattr(abilities, k, os.path.join(self.dir, v))
+        self.need, pc_tools.need = pc_tools.need, lambda *a, **k: None
+
+    def tearDown(self):
+        pc_tools.need = self.need
+
+    def test_memory(self):
+        abilities.remember({"text": "I live in Pune"})
+        self.assertIn("Pune", abilities.memory_note())
+        abilities.forget({"text": "pune"})
+        self.assertEqual(abilities.remembered(), [])
+        self.assertIn("Not saved", abilities.remember({"text": "my password is x"}))
+
+    def test_turned_off(self):
+        abilities.remember({"text": "I live in Pune"})
+        abilities.switch({"kind": "memory", "on": False})
+        self.assertEqual(abilities.memory_note(), "")
+
+    def test_skill_from_zip_and_bad_paths(self):
+        z = os.path.join(self.dir, "s.zip")
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("report/SKILL.md", "---\nname: weekly-report\ndescription: Writes the weekly sales report\n---\nSteps.")
+            f.writestr("../evil.txt", "x")
+        abilities.install_skill({"source": z})
+        self.assertIn("weekly-report", abilities.skills())
+        self.assertEqual(abilities.skill_for("write my weekly sales report"), "weekly-report")
+        self.assertEqual(abilities.skill_for("what is the capital of France"), "")
+        self.assertRaises(ValueError, abilities.open_skill, "weekly-report", "../../Memory.md")
+
+    def test_workflow(self):
+        abilities.save_workflow({"name": "Monthly report", "steps": ["Read the file", "2. Make a chart"]})
+        self.assertEqual(abilities.flow_steps(abilities.flows()["monthly-report"]), ["Read the file", "Make a chart"])
+
+
+class Risk(unittest.TestCase):
+    def test_what_asks_first(self):
+        for code in ('os.remove(r"C:\\Users\\a\\b.txt")', 'shutil.move(os.path.expanduser("~/x"), "y")', "reg add HKCU\\x", "format D:"):
+            self.assertTrue(pc_tools.risky(code), code)
+        for code in ('os.remove("temporary.png")', 'print(open(r"C:\\a.txt").read())', "Get-Process"):
+            self.assertFalse(pc_tools.risky(code), code)
+
+
+if __name__ == "__main__":
+    unittest.main()

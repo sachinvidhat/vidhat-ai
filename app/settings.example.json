@@ -1,0 +1,10 @@
+{
+  "country": "",
+  "ask": "always",
+  "no_answer_means": "no",
+  "seconds_to_answer": 120,
+  "voice_names": "",
+  "aliases": {},
+  "gpu_lock": "",
+  "job_python": ""
+}

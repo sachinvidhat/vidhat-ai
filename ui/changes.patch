@@ -1,0 +1,615 @@
+diff --git a/ui/apps/chat/brand/favicon-dark.svg b/ui/apps/chat/brand/favicon-dark.svg
+new file mode 100644
+index 0000000..e24af9c
+--- /dev/null
++++ b/ui/apps/chat/brand/favicon-dark.svg
+@@ -0,0 +1 @@
++<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M96 132C96 114 116 104 131 114L256 330L381 114C396 104 416 114 416 132C416 137 415 142 412 147L284 401C272 425 240 425 228 401L100 147C97 142 96 137 96 132Z" fill="#a5b4fc"/><path d="M256 72C262 112 272 122 312 128C272 134 262 144 256 184C250 144 240 134 200 128C240 122 250 112 256 72Z" fill="#fbbf24"/></svg>
+diff --git a/ui/apps/chat/brand/favicon.svg b/ui/apps/chat/brand/favicon.svg
+new file mode 100644
+index 0000000..d77b1c8
+--- /dev/null
++++ b/ui/apps/chat/brand/favicon.svg
+@@ -0,0 +1 @@
++<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M96 132C96 114 116 104 131 114L256 330L381 114C396 104 416 114 416 132C416 137 415 142 412 147L284 401C272 425 240 425 228 401L100 147C97 142 96 137 96 132Z" fill="#4338ca"/><path d="M256 72C262 112 272 122 312 128C272 134 262 144 256 184C250 144 240 134 200 128C240 122 250 112 256 72Z" fill="#f59e0b"/></svg>
+diff --git a/ui/apps/chat/scripts/brand-favicons.ts b/ui/apps/chat/scripts/brand-favicons.ts
+index 13e5696..964c539 100644
+--- a/ui/apps/chat/scripts/brand-favicons.ts
++++ b/ui/apps/chat/scripts/brand-favicons.ts
+@@ -1,28 +1,26 @@
+ import { FAVICON_PATHS } from '../src/lib/constants/pwa.constants';
+ import { chmodSync, copyFileSync, mkdirSync } from 'node:fs';
+-import { createRequire } from 'node:module';
+ import { dirname, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ const DEFAULT_OUT_DIR = resolve(HERE, '..', 'static');
+-const require = createRequire(import.meta.url);
+ 
+-/** The web favicons llama-brand draws for the UI, optically centred, keyed by the file they become. */
++/** The web favicons of this app, keyed by the file they become. */
+ export const BRAND_FAVICONS = {
+-	[FAVICON_PATHS.SVG_DARK]: '@ggml-org/llama-brand/logo/svg/app/web/favicon-dark.svg',
+-	[FAVICON_PATHS.SVG_LIGHT]: '@ggml-org/llama-brand/logo/svg/app/web/favicon.svg'
++	[FAVICON_PATHS.SVG_DARK]: '../brand/favicon-dark.svg',
++	[FAVICON_PATHS.SVG_LIGHT]: '../brand/favicon.svg'
+ } as const;
+ 
+ /**
+- * Copy llama-brand's light and dark favicons into the static directory, where
++ * Copy the light and dark favicons into the static directory, where
+  * they are served as they are and feed the PWA asset generator.
+  */
+ export function writeBrandFavicons(outDir: string = DEFAULT_OUT_DIR): void {
+ 	mkdirSync(outDir, { recursive: true });
+ 
+ 	for (const [fileName, specifier] of Object.entries(BRAND_FAVICONS)) {
+-		copyFileSync(require.resolve(specifier), resolve(outDir, fileName));
++		copyFileSync(resolve(HERE, specifier), resolve(outDir, fileName));
+ 		chmodSync(resolve(outDir, fileName), 0o644);
+ 	}
+ }
+diff --git a/ui/apps/chat/src/app.css b/ui/apps/chat/src/app.css
+index 1fc7bb0..f4ab9a9 100644
+--- a/ui/apps/chat/src/app.css
++++ b/ui/apps/chat/src/app.css
+@@ -494,3 +494,49 @@ html[data-app-open='opening'] .app-open-fade {
+ 		animation: none;
+ 	}
+ }
++
++
++/* Colour themes, picked in Settings > Colours: each tints the page and gives the buttons its hue */
++:root[data-colours='ocean'] {
++	--tint-h: 240;
++	--tint-c: 0.13;
++}
++:root[data-colours='violet'] {
++	--tint-h: 295;
++	--tint-c: 0.17;
++}
++:root[data-colours='forest'] {
++	--tint-h: 155;
++	--tint-c: 0.11;
++}
++:root[data-colours='sunset'] {
++	--tint-h: 45;
++	--tint-c: 0.15;
++}
++:root[data-colours='rose'] {
++	--tint-h: 5;
++	--tint-c: 0.17;
++}
++:root[data-colours='gold'] {
++	--tint-h: 85;
++	--tint-c: 0.12;
++}
++:root[data-colours]:not([data-colours='plain']) {
++	--surface-page: oklch(0.982 0.009 var(--tint-h));
++	--surface-muted: oklch(0.945 0.022 var(--tint-h));
++	--surface-emphasis: oklch(0.918 0.034 var(--tint-h));
++	--surface-selected: oklch(0.912 0.04 var(--tint-h));
++	--surface-code: oklch(0.955 0.016 var(--tint-h));
++	--line-focus: oklch(0.62 var(--tint-c) var(--tint-h));
++	--action-primary: oklch(0.49 var(--tint-c) var(--tint-h));
++}
++.dark[data-colours]:not([data-colours='plain']) {
++	--surface-page: oklch(0.185 0.018 var(--tint-h));
++	--surface-muted: oklch(0.285 0.032 var(--tint-h));
++	--surface-emphasis: oklch(0.325 0.04 var(--tint-h));
++	--surface-selected: oklch(0.31 0.046 var(--tint-h));
++	--surface-raised: oklch(0.225 0.022 var(--tint-h));
++	--surface-code: oklch(0.235 0.022 var(--tint-h));
++	--line-focus: oklch(0.66 var(--tint-c) var(--tint-h));
++	--action-primary: oklch(0.79 calc(var(--tint-c) * 0.75) var(--tint-h));
++}
+diff --git a/ui/apps/chat/src/app.html b/ui/apps/chat/src/app.html
+index 7171b86..ffbf880 100644
+--- a/ui/apps/chat/src/app.html
++++ b/ui/apps/chat/src/app.html
+@@ -25,6 +25,8 @@
+ 					(mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+ 				document.documentElement.classList.toggle('dark', isDark);
+ 				document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
++				document.documentElement.dataset.colours =
++					JSON.parse(localStorage.getItem('LlamaUi.config') || '{}').colours || 'plain';
+ 			} catch {
+ 				// no storage: mode-watcher still applies the theme once the app starts
+ 			}
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActions.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActions.svelte
+index 95e7a92..90edf6a 100644
+--- a/ui/apps/chat/src/lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActions.svelte
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatForm/ChatFormActions/ChatFormActions.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+ 	import { Button } from '@ggml-org/llama-ui/ui/button';
+-	import { LoaderCircle, SkipForward, Square, X } from '@lucide/svelte';
++	import { AudioLines, MonitorUp, LoaderCircle, SkipForward, Square, X } from '@lucide/svelte';
+ 	import {
+ 		ChatFormActionRecord,
+ 		ChatFormActionsAdd,
+@@ -315,10 +315,26 @@
+ 		/>
+ 	{/snippet}
+ 
++	<button
++		aria-label="Share screen"
++		class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
++		data-x="share"
++		title="Share a window or screen: a still picture goes with each message"
++		type="button"><MonitorUp class={ICON_CLASS_DEFAULT} /></button
++	>
++
+ 	{#if showRecord}
+ 		<ChatFormActionVoiceMenu children={record} {disabled} />
+ 	{/if}
+ 
++	<button
++		aria-label="Live talk"
++		class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
++		data-x="live"
++		title="Live talk: speak, and the AI answers aloud"
++		type="button"><AudioLines class={ICON_CLASS_DEFAULT} /></button
++	>
++
+ 	{#if showStop}
+ 		<Button
+ 			class="group size-8 rounded-full p-0 max-md:size-9 hover:bg-destructive/10!"
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte
+index 45e26e5..1823aa6 100644
+--- a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte
+@@ -22,13 +22,17 @@
+ 		section
+ 	}: Props = $props();
+ 
+-	const REASONING_HEADER = 'Reasoning';
+-	const REASONING_HEADER_PENDING = 'Reasoning...';
++	const REASONING_HEADER = 'Steps';
++	const REASONING_HEADER_PENDING = 'Working...';
+ 	const REASONING_SUBTITLE_ERROR = 'Error';
+ 	const REASONING_SUBTITLE_CANCELLED = 'Cancelled';
+ 
+ 	const isPending = $derived(section.type === AgenticSectionType.REASONING_PENDING);
+-	const title = $derived(isPending && isStreaming ? REASONING_HEADER_PENDING : REASONING_HEADER);
++	const title = $derived(
++		isPending && isStreaming
++			? (section.content?.trim().split('\n').pop()?.match(/^[A-Z][^.]{3,40}\.\.\.$/)?.[0] ?? REASONING_HEADER_PENDING)
++			: REASONING_HEADER
++	);
+ 	const subtitle = $derived.by(() => {
+ 		if (isPending && !isStreaming) {
+ 			return hasReasoningError ? REASONING_SUBTITLE_ERROR : REASONING_SUBTITLE_CANCELLED;
+diff --git a/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte b/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte
+new file mode 100644
+index 0000000..f846746
+--- /dev/null
++++ b/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte
+@@ -0,0 +1,19 @@
++<script lang="ts">
++	import icon from '../../../../../brand/favicon.svg?raw';
++
++	// one colour, that of the text around it
++	const mark = icon.replace(/fill="#[0-9a-f]{3,8}"/gi, 'fill="currentColor"');
++
++	let { class: className = '', style = '' } = $props();
++</script>
++
++<div class={className} {style}>
++	{@html mark}
++</div>
++
++<style>
++	div :global(svg) {
++		width: var(--size, 1.25rem);
++		height: var(--size, 1.25rem);
++	}
++</style>
+diff --git a/ui/apps/chat/src/lib/components/app/misc/index.ts b/ui/apps/chat/src/lib/components/app/misc/index.ts
+index 15b8b28..49f47fd 100644
+--- a/ui/apps/chat/src/lib/components/app/misc/index.ts
++++ b/ui/apps/chat/src/lib/components/app/misc/index.ts
+@@ -58,7 +58,7 @@ export { default as CodeBlockActions } from './CodeBlockActions.svelte';
+  * Inline SVG of the application logo. Accepts styling via the standard
+  * `class` and `style` props and inherits color via `currentColor`.
+  */
+-export { Logo } from '@ggml-org/llama-ui/app/misc';
++export { default as Logo } from './BrandLogo.svelte';
+ 
+ /** Two-line menu glyph for the phone sidebar toggle, its lower line two thirds as long. */
+ export { default as MenuIcon } from './MenuIcon.svelte';
+diff --git a/ui/apps/chat/src/lib/components/app/models/ModelsSelector/ModelsSelector.svelte b/ui/apps/chat/src/lib/components/app/models/ModelsSelector/ModelsSelector.svelte
+index 403e302..6237ed0 100644
+--- a/ui/apps/chat/src/lib/components/app/models/ModelsSelector/ModelsSelector.svelte
++++ b/ui/apps/chat/src/lib/components/app/models/ModelsSelector/ModelsSelector.svelte
+@@ -307,7 +307,7 @@
+ 
+ {#snippet reasoningTrigger()}
+ 	{#if showReasoning}
+-		<ChatFormActionReasoning bind:this={reasoningRef} />
++		<span class="hidden"><ChatFormActionReasoning bind:this={reasoningRef} /></span>
+ 	{/if}
+ {/snippet}
+ 
+diff --git a/ui/apps/chat/src/lib/components/app/navigation/ConversationActions.svelte b/ui/apps/chat/src/lib/components/app/navigation/ConversationActions.svelte
+index a539178..bd5121a 100644
+--- a/ui/apps/chat/src/lib/components/app/navigation/ConversationActions.svelte
++++ b/ui/apps/chat/src/lib/components/app/navigation/ConversationActions.svelte
+@@ -57,7 +57,7 @@
+ 	}: Props = $props();
+ 
+ 	let canOpenInNewTab = $derived(
+-		showOpenInNewTab && Boolean(settingsStore.config.conversationTabs)
++		showOpenInNewTab && Boolean(settingsStore.config.openChatTabs)
+ 	);
+ 
+ 	// a group the chat points at may be gone; then it is in none
+diff --git a/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationConversationItem.svelte b/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationConversationItem.svelte
+index 3abe293..940c1ca 100644
+--- a/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationConversationItem.svelte
++++ b/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationConversationItem.svelte
+@@ -96,7 +96,7 @@
+ 		onStop?.(conversation.id);
+ 	}
+ 
+-	let canOpenInNewTab = $derived(Boolean(settingsStore.config.conversationTabs));
++	let canOpenInNewTab = $derived(Boolean(settingsStore.config.openChatTabs));
+ 
+ 	function openInNewTab() {
+ 		void tabsStore.openInNewTab(conversation.id);
+diff --git a/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationHeader.svelte b/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationHeader.svelte
+index 7f46f88..6c9018c 100644
+--- a/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationHeader.svelte
++++ b/ui/apps/chat/src/lib/components/app/navigation/SidebarNavigation/SidebarNavigationHeader.svelte
+@@ -2,6 +2,7 @@
+ 	import { PanelLeftClose, PanelLeftOpen, Search } from '@lucide/svelte';
+ 	import { ActionIcon, Logo } from '#lib/components/app/index.ts';
+ 	import {
++		APP_NAME,
+ 		KEY_GAP_REACH_CLASS,
+ 		KEY_HOVER_FILL_CLASS,
+ 		ROUTES,
+@@ -62,6 +63,10 @@
+ 		/>
+ 	</div>
+ 
++	{#if uiStore.isSidebarExpanded && !isOnMobile}
++		<span class="mr-auto ml-1 truncate text-label font-semibold">{APP_NAME}</span>
++	{/if}
++
+ 	<!-- a phone reaches search from a round key across from the logo, in place of the
+ 	     Search row among the sidebar's actions -->
+ 	{#if isOnMobile}
+diff --git a/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte b/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte
+index 287e898..bac723b 100644
+--- a/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte
++++ b/ui/apps/chat/src/lib/components/app/settings/SettingsChat/SettingsChatImportDropZone.svelte
+@@ -14,7 +14,7 @@
+ 		if (!dropImport || files.length === 0) return;
+ 
+ 		for (const file of await dropImport.importExports(files)) {
+-			toast.error(`${file.name} is not a Llama Chat export`);
++			toast.error(`${file.name} is not a chat export`);
+ 		}
+ 	}
+ 
+diff --git a/ui/apps/chat/src/lib/constants/app.constants.ts b/ui/apps/chat/src/lib/constants/app.constants.ts
+index bd85f5c..79d3c69 100644
+--- a/ui/apps/chat/src/lib/constants/app.constants.ts
++++ b/ui/apps/chat/src/lib/constants/app.constants.ts
+@@ -1,4 +1,4 @@
+-export const APP_NAME = import.meta.env?.VITE_PUBLIC_APP_NAME || 'Llama Chat';
++export const APP_NAME = import.meta.env?.VITE_PUBLIC_APP_NAME || 'Vidhat AI';
+ 
+ /**
+  * False in a chat-only build (`VITE_PUBLIC_AGENTIC=false`): no tools, no MCP and
+diff --git a/ui/apps/chat/src/lib/constants/settings-keys.constants.ts b/ui/apps/chat/src/lib/constants/settings-keys.constants.ts
+index 4161767..1a967ed 100644
+--- a/ui/apps/chat/src/lib/constants/settings-keys.constants.ts
++++ b/ui/apps/chat/src/lib/constants/settings-keys.constants.ts
+@@ -12,7 +12,8 @@ export const SETTINGS_KEYS = {
+ 	BACKEND_SAMPLING: 'backend_sampling',
+ 	COMPACTION_PRESERVED_STEPS: 'compactionPreservedSteps',
+ 	COMPACTION_PROMPT: 'compactionPrompt',
+-	CONVERSATION_TABS: 'conversationTabs',
++	COLOURS: 'colours',
++	CONVERSATION_TABS: 'openChatTabs',
+ 	CUSTOM_CSS: 'customCss',
+ 	// PY_INTERPRETER_ENABLED: 'pyInterpreterEnabled',
+ 	CUSTOM_JSON: 'customJson',
+diff --git a/ui/apps/chat/src/lib/constants/settings.constants.ts b/ui/apps/chat/src/lib/constants/settings.constants.ts
+index c53dab1..372d378 100644
+--- a/ui/apps/chat/src/lib/constants/settings.constants.ts
++++ b/ui/apps/chat/src/lib/constants/settings.constants.ts
+@@ -108,6 +108,23 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
+ 				],
+ 				type: SettingsFieldType.SELECT
+ 			},
++			{
++				defaultValue: 'plain',
++				help: 'The colours of the page. Works with the light and the dark theme.',
++				isEssential: true,
++				key: SETTINGS_KEYS.COLOURS,
++				label: 'Colours',
++				options: [
++					{ label: 'Plain', value: 'plain' },
++					{ label: 'Ocean', value: 'ocean' },
++					{ label: 'Violet', value: 'violet' },
++					{ label: 'Forest', value: 'forest' },
++					{ label: 'Sunset', value: 'sunset' },
++					{ label: 'Rose', value: 'rose' },
++					{ label: 'Gold', value: 'gold' }
++				],
++				type: SettingsFieldType.SELECT
++			},
+ 			{
+ 				defaultValue: '',
+ 				help: `Set the API Key if you are using <code> ${CLI_FLAGS.API_KEY} </code> option for the server.`,
+@@ -117,7 +134,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
+ 				type: SettingsFieldType.INPUT
+ 			},
+ 			{
+-				defaultValue: false,
++				defaultValue: true,
+ 				help: 'Let the model call tools in chats: your MCP servers, and the tools that run in the browser (current time, JavaScript sandbox, search chats).',
+ 				key: SETTINGS_KEYS.ENABLE_MCP,
+ 				label: 'Enable MCP and browser tools',
+@@ -207,7 +224,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
+ 				type: SettingsFieldType.TEXTAREA
+ 			},
+ 			{
+-				defaultValue: false,
++				defaultValue: true,
+ 				help: 'Counterpart of the conversation title radio; stored and synced without a dedicated UI field.',
+ 				key: SETTINGS_KEYS.TITLE_GENERATION_USE_LLM,
+ 				label: 'Generate title with LLM',
+@@ -354,7 +371,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
+ 		icon: Mic,
+ 		settings: [
+ 			{
+-				defaultValue: VoiceInputMode.AUTO,
++				defaultValue: VoiceInputMode.DICTATION,
+ 				details:
+ 					'Automatic sends your voice to a model that understands audio, as a voice message with its transcript, and turns it into text in the message input for any other model. Always dictate turns it into text for every model, so only the text reaches the chat.',
+ 				help: 'How your voice reaches the chat.',
+@@ -438,7 +455,7 @@ export const SETTINGS_REGISTRY: SettingsSectionEntry[] = [
+ 		icon: PencilRuler,
+ 		settings: [
+ 			{
+-				defaultValue: '[]',
++				defaultValue: '[{"id":"private-web-search","displayName":"Private tools","url":"http://127.0.0.1:8091/mcp","enabled":true}]',
+ 				help: `Configure MCP servers as a JSON list. Edit them in the ${SETTINGS_SECTION_TITLES.EXTENSIONS} section.`,
+ 				key: SETTINGS_KEYS.MCP_SERVERS,
+ 				label: 'MCP servers',
+diff --git a/ui/apps/chat/src/lib/extensions/mcp/constants/mcp.constants.ts b/ui/apps/chat/src/lib/extensions/mcp/constants/mcp.constants.ts
+index e45d7a5..8563838 100644
+--- a/ui/apps/chat/src/lib/extensions/mcp/constants/mcp.constants.ts
++++ b/ui/apps/chat/src/lib/extensions/mcp/constants/mcp.constants.ts
+@@ -5,7 +5,7 @@ import Zap from '@lucide/svelte/icons/zap';
+ import type { Component } from 'svelte';
+ 
+ /** The name the app registers under for an MCP sign-in, shown on the authorization page. */
+-export const MCP_OAUTH_CLIENT_NAME = 'Llama Chat';
++export const MCP_OAUTH_CLIENT_NAME = 'Vidhat AI';
+ 
+ /** Maximum number of MCP server avatars to display in the chat form */
+ export const MAX_DISPLAYED_MCP_AVATARS = 4;
+diff --git a/ui/apps/chat/src/lib/extensions/mcp/constants/recommended-mcp-servers.constants.ts b/ui/apps/chat/src/lib/extensions/mcp/constants/recommended-mcp-servers.constants.ts
+index 48c457e..3ae08b1 100644
+--- a/ui/apps/chat/src/lib/extensions/mcp/constants/recommended-mcp-servers.constants.ts
++++ b/ui/apps/chat/src/lib/extensions/mcp/constants/recommended-mcp-servers.constants.ts
+@@ -5,30 +5,4 @@ import type { RecommendedMCPServer } from '#lib/extensions/mcp/types.ts';
+ // Rendering these cards never reaches the upstream domain - favicons come
+ // from local bundles in static/recommended-mcp/ and the URL is only used
+ // after the user clicks Add.
+-export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [
+-	{
+-		description: 'Search the web and fetch full page content as clean markdown.',
+-		// the icon Exa's server reports once added, so the suggestion and its card match
+-		iconUrl: '/recommended-mcp/exa.png',
+-		id: 'exa',
+-		name: 'Exa',
+-		url: 'https://mcp.exa.ai/mcp'
+-	},
+-	{ ...HUGGING_FACE_MCP_SERVER, id: HUGGING_FACE_RECOMMENDED_MCP_ID },
+-	{
+-		description: 'Search repositories, issues, pull requests and interact with code on GitHub.',
+-		iconUrlDark: '/recommended-mcp/github-dark.png',
+-		iconUrlLight: '/recommended-mcp/github-light.png',
+-		id: 'github',
+-		name: 'GitHub',
+-		needsAuthorization: true,
+-		url: 'https://api.githubcopilot.com/mcp'
+-	},
+-	{
+-		description: 'Browse up-to-date documentation and code examples for libraries and frameworks.',
+-		iconUrl: '/recommended-mcp/context7.png',
+-		id: 'context7',
+-		name: 'Context7',
+-		url: 'https://mcp.context7.com/mcp'
+-	}
+-];
++export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [];
+diff --git a/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts b/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts
+index ef804df..07010cb 100644
+--- a/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts
++++ b/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts
+@@ -194,7 +194,7 @@ export function useDropImport() {
+ 		const rest = await importExports(Array.from(event.dataTransfer.files));
+ 
+ 		for (const file of rest) {
+-			toast.error(`${file.name} is not a Llama Chat export`);
++			toast.error(`${file.name} is not a chat export`);
+ 		}
+ 	}
+ 
+diff --git a/ui/apps/chat/src/lib/hooks/use-keyboard-shortcuts.svelte.ts b/ui/apps/chat/src/lib/hooks/use-keyboard-shortcuts.svelte.ts
+index f556610..439ac5f 100644
+--- a/ui/apps/chat/src/lib/hooks/use-keyboard-shortcuts.svelte.ts
++++ b/ui/apps/chat/src/lib/hooks/use-keyboard-shortcuts.svelte.ts
+@@ -69,7 +69,7 @@ export function useKeyboardShortcuts(callbacks: KeyboardShortcutsCallbacks) {
+ 			if (event.defaultPrevented) return;
+ 
+ 			// close-tab only makes sense with conversation tabs enabled
+-			if (!settingsStore.config.conversationTabs) return;
++			if (!settingsStore.config.openChatTabs) return;
+ 
+ 			event.preventDefault();
+ 
+@@ -89,7 +89,7 @@ export function useKeyboardShortcuts(callbacks: KeyboardShortcutsCallbacks) {
+ 			event.key === KeyboardKey.W_LOWER;
+ 
+ 		// the tab strip is hidden on mobile, where the shortcut keeps closing the window
+-		if (isWindowClose && settingsStore.config.conversationTabs && !deviceStore.isMobile) {
++		if (isWindowClose && settingsStore.config.openChatTabs && !deviceStore.isMobile) {
+ 			if (event.defaultPrevented) return;
+ 
+ 			const tabId = resolveWindowCloseTab(page, tabsStore.openTabs);
+diff --git a/ui/apps/chat/src/lib/hooks/use-models-selector.svelte.ts b/ui/apps/chat/src/lib/hooks/use-models-selector.svelte.ts
+index f1109de..206ab22 100644
+--- a/ui/apps/chat/src/lib/hooks/use-models-selector.svelte.ts
++++ b/ui/apps/chat/src/lib/hooks/use-models-selector.svelte.ts
+@@ -79,7 +79,8 @@ export function useModelsSelector(opts: UseModelsSelectorOptions): UseModelsSele
+ 		return currentOption ? currentOption.id === activeId : false;
+ 	});
+ 	const isCurrentModelInCache = $derived.by(() => {
+-		if (!isRouter || !currentModel) return true;
++		// an empty list means it has not arrived yet, not that the model is gone
++		if (!isRouter || !currentModel || options.length === 0) return true;
+ 
+ 		return options.some((option) => option.model === currentModel);
+ 	});
+diff --git a/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts b/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
+index 52207f3..0e20aab 100644
+--- a/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
++++ b/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
+@@ -688,7 +688,7 @@ class ConversationsStore implements ConversationsPreferencesHost {
+ 	 *   its own, like the tab bar's "+", so the open chat keeps its tab
+ 	 */
+ 	async openNewChat({ inNewTab = false } = {}): Promise<void> {
+-		if (inNewTab && settingsStore.config.conversationTabs)
++		if (inNewTab && settingsStore.config.openChatTabs)
+ 			await tabsStore.openInNewTab(NEW_CHAT_TAB_ID);
+ 
+ 		this.clearActiveConversation();
+diff --git a/ui/apps/chat/src/lib/stores/models/index.svelte.ts b/ui/apps/chat/src/lib/stores/models/index.svelte.ts
+index 81bb43a..67fa93c 100644
+--- a/ui/apps/chat/src/lib/stores/models/index.svelte.ts
++++ b/ui/apps/chat/src/lib/stores/models/index.svelte.ts
+@@ -236,6 +236,17 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
+ 	 * model that is loading.
+ 	 */
+ 	async ensureFirstModelSelected(): Promise<void> {
++		// local server: "Auto" picks the right model for each message, so it is the default
++		const auto = this.models.find((m) => m.model === 'Auto');
++
++		if (this.selectedModelName === 'Auto') return;
++
++		if (auto && !this.selectedModelName) {
++			await this.selectModelById(auto.id);
++
++			return;
++		}
++
+ 		if (this.selectedModelName) {
+ 			const loadingModel = this.getLoadingModelToPreselect();
+ 
+@@ -508,6 +519,8 @@ class ModelsStore implements ModelPropsHost, ModelStatusHost {
+ 	 * Returns true if a model was selected, false otherwise.
+ 	 */
+ 	async selectModelFromLastAssistantResponse(): Promise<boolean> {
++		if (this.models.some((m) => m.model === 'Auto')) return false;
++
+ 		const lastModel = this.getModelFromLastAssistantResponse();
+ 
+ 		if (!lastModel) {
+diff --git a/ui/apps/chat/src/lib/stores/tabs.svelte.ts b/ui/apps/chat/src/lib/stores/tabs.svelte.ts
+index 409a093..28f4ff5 100644
+--- a/ui/apps/chat/src/lib/stores/tabs.svelte.ts
++++ b/ui/apps/chat/src/lib/stores/tabs.svelte.ts
+@@ -135,7 +135,10 @@ export class TabsStore {
+ 
+ 		// the new-chat sentinel is a pseudo-tab, not a conversation, but it is
+ 		// still kept so a reload on `#/` does not drop the tab the user is on
+-		this.openTabs = this.load().filter((id) => id === NEW_CHAT_TAB_ID || validIds.includes(id));
++		// a reload starts with the chat in view alone, not with every chat that was open before
++		this.openTabs = this.load().filter(
++			(id) => id === this.pendingTarget && (id === NEW_CHAT_TAB_ID || validIds.includes(id))
++		);
+ 		this.initialized = true;
+ 		this.save();
+ 
+diff --git a/ui/apps/chat/src/lib/stores/ui.svelte.ts b/ui/apps/chat/src/lib/stores/ui.svelte.ts
+index 6f028a6..91afe39 100644
+--- a/ui/apps/chat/src/lib/stores/ui.svelte.ts
++++ b/ui/apps/chat/src/lib/stores/ui.svelte.ts
+@@ -399,7 +399,7 @@ class UiStore {
+ 		const saved = localStorage.getItem(SIDEBAR_EXPANDED_LOCALSTORAGE_KEY);
+ 
+ 		// an installed desktop app opens with its sidebar shown until the user closes it
+-		if (saved === null) return deviceStore.isDesktopWebApp;
++		if (saved === null) return true;
+ 
+ 		return saved === 'true';
+ 	}
+diff --git a/ui/apps/chat/src/lib/utils/voice-mode.ts b/ui/apps/chat/src/lib/utils/voice-mode.ts
+index 1625080..f5f12f2 100644
+--- a/ui/apps/chat/src/lib/utils/voice-mode.ts
++++ b/ui/apps/chat/src/lib/utils/voice-mode.ts
+@@ -41,8 +41,8 @@ export type VoiceModeResolution =
+  */
+ export function resolveVoiceMode(input: VoiceModeInput): VoiceModeResolution {
+ 	const { chatModel, chatModelHasAudio, isRouter, setting } = input;
+-	const sendsVoice =
+-		setting !== VoiceInputMode.DICTATION && !(chatModel && isTranscriptionOnlyModel(chatModel));
++	// local models here read text only: the microphone always types, whatever was saved before
++	const sendsVoice = false && setting !== VoiceInputMode.DICTATION;
+ 
+ 	if (sendsVoice && chatModelHasAudio) {
+ 		return { mode: VoiceMode.VOICE_MESSAGE, separateModel: false, transcriptionModel: chatModel };
+diff --git a/ui/apps/chat/src/routes/(chat)/+layout.svelte b/ui/apps/chat/src/routes/(chat)/+layout.svelte
+index 4b46394..c9e0c90 100644
+--- a/ui/apps/chat/src/routes/(chat)/+layout.svelte
++++ b/ui/apps/chat/src/routes/(chat)/+layout.svelte
+@@ -14,14 +14,14 @@
+ 	let showCenteredEmpty = $derived(!page.params.id);
+ 
+ 	let showTabs = $derived(
+-		Boolean(settingsStore.config.conversationTabs) &&
++		Boolean(settingsStore.config.openChatTabs) &&
+ 			(page.params.id || tabsStore.openTabs.some((id) => id !== NEW_CHAT_TAB_ID))
+ 	);
+ 
+ 	$effect(() => {
+ 		const id = page.params.id ?? (page.route.id === '/(chat)' ? NEW_CHAT_TAB_ID : undefined);
+ 
+-		if (id && settingsStore.config.conversationTabs) {
++		if (id && settingsStore.config.openChatTabs) {
+ 			tabsStore.syncWithRoute(id);
+ 		}
+ 	});
+diff --git a/ui/apps/chat/src/routes/+layout.svelte b/ui/apps/chat/src/routes/+layout.svelte
+index d67678d..eb3767a 100644
+--- a/ui/apps/chat/src/routes/+layout.svelte
++++ b/ui/apps/chat/src/routes/+layout.svelte
+@@ -95,7 +95,7 @@
+ 
+ 	function navigateToTab(direction: -1 | 1) {
+ 		// only makes sense with conversation tabs enabled
+-		if (!settingsStore.config.conversationTabs) return;
++		if (!settingsStore.config.openChatTabs) return;
+ 
+ 		const openTabs = tabsStore.openTabs;
+ 
+@@ -147,6 +147,10 @@
+ 		uiStore.isSidebarExpanded = !uiStore.isSidebarExpanded;
+ 	}
+ 
++	$effect(() => {
++		document.documentElement.dataset.colours = String(settingsStore.config.colours || 'plain');
++	});
++
+ 	const sidebarReveal = useSidebarReveal();
+ 
+ 	useAppOpen();

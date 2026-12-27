@@ -1,0 +1,16 @@
+# For the job programs. The server itself needs only Python's standard library.
+beautifulsoup4
+matplotlib
+numpy
+onnxruntime
+opencv-python-headless
+openpyxl
+pandas
+pillow
+pypdf
+pypdfium2
+python-docx
+qrcode
+rembg
+reportlab
+requests

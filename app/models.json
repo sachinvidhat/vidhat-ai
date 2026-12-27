@@ -1,0 +1,167 @@
+{
+  "main": [
+    {
+      "name": "gemma-26b",
+      "title": "Gemma 4 26B",
+      "about": "The best all-round model for questions, research and writing.",
+      "repo": "mradermacher/gemma-4-26B-A4B-it-ultra-uncensored-heretic-i1-GGUF",
+      "file": "gemma-4-26B-A4B-it-ultra-uncensored-heretic.i1-Q4_K_M.gguf",
+      "vision": {
+        "repo": "mradermacher/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF",
+        "file": "gemma-4-26B-A4B-it-ultra-uncensored-heretic.mmproj-f16.gguf"
+      },
+      "gb": 18.0,
+      "needs": {
+        "vram": 20,
+        "ram": 16
+      },
+      "options": {
+        "ctx-size": "32768",
+        "big-options": "{\"ctx-size\": \"131072\"}",
+        "fit-target": "500",
+        "reasoning-budget": "1500",
+        "temp": "0.7"
+      }
+    },
+    {
+      "name": "gemma-26b",
+      "title": "Gemma 4 26B (compact)",
+      "about": "The best all-round model for questions, research and writing. Shares the work between graphics card and memory.",
+      "repo": "mradermacher/gemma-4-26B-A4B-it-ultra-uncensored-heretic-i1-GGUF",
+      "file": "gemma-4-26B-A4B-it-ultra-uncensored-heretic.i1-IQ4_XS.gguf",
+      "vision": {
+        "repo": "mradermacher/gemma-4-26B-A4B-it-ultra-uncensored-heretic-GGUF",
+        "file": "gemma-4-26B-A4B-it-ultra-uncensored-heretic.mmproj-f16.gguf"
+      },
+      "gb": 15.1,
+      "needs": {
+        "vram": 0,
+        "ram": 23
+      },
+      "options": {
+        "ctx-size": "32768",
+        "big-options": "{\"ctx-size\": \"131072\"}",
+        "fit-target": "500",
+        "reasoning-budget": "1500",
+        "temp": "0.7",
+        "no-mmproj-offload": "true"
+      }
+    },
+    {
+      "name": "ornith-9b",
+      "title": "Ornith 1.5 9B",
+      "about": "A good all-round model for PCs with less memory.",
+      "repo": "mradermacher/Ornith-1.5-9B-uncensored-i1-GGUF",
+      "file": "Ornith-1.5-9B-uncensored.i1-Q4_K_M.gguf",
+      "gb": 5.6,
+      "needs": {
+        "vram": 8,
+        "ram": 8
+      },
+      "options": {
+        "ctx-size": "16384",
+        "fit-target": "500",
+        "reasoning-budget": "1500",
+        "temp": "0.7"
+      }
+    },
+    {
+      "name": "ornith-9b",
+      "title": "Ornith 1.5 9B (compact)",
+      "about": "A good all-round model for PCs with less memory.",
+      "repo": "mradermacher/Ornith-1.5-9B-uncensored-i1-GGUF",
+      "file": "Ornith-1.5-9B-uncensored.i1-Q3_K_M.gguf",
+      "gb": 4.6,
+      "needs": {
+        "vram": 0,
+        "ram": 12
+      },
+      "options": {
+        "ctx-size": "16384",
+        "fit-target": "500",
+        "reasoning-budget": "1500",
+        "temp": "0.7"
+      }
+    }
+  ],
+  "fast": [
+    {
+      "name": "qwen3-vl-4b",
+      "title": "Qwen 3 VL 4B",
+      "about": "Quick answers and reading text in pictures. Not for facts.",
+      "repo": "mradermacher/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF",
+      "file": "Huihui-Qwen3-VL-4B-Instruct-abliterated.Q4_K_M.gguf",
+      "vision": {
+        "repo": "mradermacher/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF",
+        "file": "Huihui-Qwen3-VL-4B-Instruct-abliterated.mmproj-f16.gguf"
+      },
+      "gb": 3.3,
+      "needs": {
+        "vram": 0,
+        "ram": 7
+      },
+      "options": {
+        "ctx-size": "8192",
+        "fit-target": "300",
+        "image-min-tokens": "1024",
+        "temp": "0.2",
+        "chat-template-file": "templates/qwen3-vl.jinja"
+      }
+    }
+  ],
+  "jobs": [
+    {
+      "name": "qwen4-35b",
+      "title": "Qwen 4 35B",
+      "about": "Slower and more careful. Used for photo, video and data jobs.",
+      "repo": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+      "file": "Qwen4-35B-A3B-Uncensored-Heretic-v3-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "more": [
+        "Qwen4-35B-A3B-Uncensored-Heretic-v3-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+      ],
+      "vision": {
+        "repo": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+        "file": "mmproj-Qwen4-35B-A3B-BF16.gguf"
+      },
+      "gb": 28.0,
+      "needs": {
+        "vram": 5.5,
+        "ram": 30,
+        "free_after": 40
+      },
+      "options": {
+        "ctx-size": "32768",
+        "big-options": "{\"ctx-size\": \"131072\"}",
+        "n-gpu-layers": "99",
+        "n-cpu-moe": "40",
+        "fit": "off",
+        "moe-cache-mib": "2200",
+        "lazy-mode": "on",
+        "reasoning-budget": "2500",
+        "temp": "0.7",
+        "top-k": "20",
+        "top-p": "0.95",
+        "min-p": "0",
+        "no-mmproj-offload": "true"
+      }
+    }
+  ],
+  "voice": [
+    {
+      "name": "qwen3-asr",
+      "title": "Qwen 3 ASR",
+      "about": "Turns speech into text.",
+      "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "file": "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "vision": {
+        "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+        "file": "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+      },
+      "gb": 1.0,
+      "needs": {
+        "vram": 0,
+        "ram": 7
+      }
+    }
+  ]
+}
