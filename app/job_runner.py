@@ -190,7 +190,33 @@ print(json.dumps(out))
 """
 
 
-def sh(args, folder, stdin=None, wait=600):
+class Pen:
+    """Everything a job starts, also in the background, belongs to one Windows job object. Closing it ends what was left running."""
+
+    def __init__(s):
+        s.h = None
+        if os.name == "nt":
+            import ctypes
+
+            s.k = ctypes.WinDLL("kernel32", use_last_error=True)
+            s.k.CreateJobObjectW.restype = ctypes.c_void_p
+            s.k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            s.k.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+            s.k.CloseHandle.argtypes = [ctypes.c_void_p]
+            s.h = s.k.CreateJobObjectW(None, None)
+
+    def add(s, p):
+        if s.h:
+            s.k.AssignProcessToJobObject(s.h, int(p._handle))
+
+    def close(s):
+        if s.h:
+            s.k.TerminateJobObject(s.h, 0)
+            s.k.CloseHandle(s.h)
+            s.h = None
+
+
+def sh(args, folder, stdin=None, wait=600, pen=None):
     env = {
         **os.environ,
         "PYTHONIOENCODING": "utf-8",
@@ -198,22 +224,26 @@ def sh(args, folder, stdin=None, wait=600):
         "PYTHONPATH": os.pathsep.join((EXTRA, HERE + os.sep + "job packages")),
         "MPLBACKEND": "Agg",
     }
+    p = subprocess.Popen(
+        args,
+        cwd=folder,
+        env=env,
+        stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=0x08004000 if os.name == "nt" else 0,
+    )  # no window, low priority
+    if pen:
+        pen.add(p)
     try:
-        r = subprocess.run(
-            args,
-            cwd=folder,
-            env=env,
-            input=stdin,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=wait,
-            creationflags=0x08004000 if os.name == "nt" else 0,
-        )  # no window, low priority
+        o, e = p.communicate(stdin, timeout=wait)
     except subprocess.TimeoutExpired:
+        p.kill()
         return None, "", f"Stopped after {wait // 60} minutes. Work on less at once or use a faster way."
-    return r.returncode, r.stdout, r.stderr
+    return p.returncode, o, e
 
 
 def brief(x):
@@ -420,6 +450,7 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
     os.makedirs(folder, exist_ok=True)
     inputs = []
     links = {}
+    pen = Pen()
     tools = list(TOOLS)
     given = task.partition("\n\nUse this:\n")[2]
     if given:
@@ -518,7 +549,7 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
                         asked_risk = True
                     before = {x: (s, t) for x, s, t in listing(folder)}
                     step(f"Step {n}: running a program")
-                    code, o, e = sh([PY, f], folder)
+                    code, o, e = sh([PY, f], folder, pen=pen)
                     new = [x for x, s, t in listing(folder) if before.get(x) != (s, t)]
                     r = (
                         (f"Exit code {code}." if code else "Done.")
@@ -628,6 +659,7 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
                 if "The user said No" in str(e):
                     log.close()
                     [x.close() for x in links.values()]
+                    pen.close()
                     raise
                 r = f"Error: {e}"
             except Exception as e:
@@ -661,6 +693,7 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
             pressed = pressed or "FINISH NOW" in c and n > 5
     for x in links.values():
         x.close()
+    pen.close()
     mins = (time.time() - t0) / 60
     note("END", final)
     if not final:

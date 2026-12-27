@@ -87,5 +87,21 @@ class Risk(unittest.TestCase):
             self.assertFalse(pc_tools.risky(code), code)
 
 
+class Leftovers(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_background_programs_end_with_the_job(self):
+        import subprocess, time
+        import job_runner
+
+        pen, folder = job_runner.Pen(), tempfile.mkdtemp()
+        code = "import subprocess,sys;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(300)'],stdout=-3,stderr=-3,stdin=-3);print(p.pid)"
+        _, out, _ = job_runner.sh([sys.executable, "-c", code], folder, pen=pen)
+        alive = lambda: out.strip() in subprocess.run(["tasklist", "/fi", f"PID eq {out.strip()}"], capture_output=True, text=True).stdout
+        self.assertTrue(alive())
+        pen.close()
+        time.sleep(1)
+        self.assertFalse(alive())
+
+
 if __name__ == "__main__":
     unittest.main()
