@@ -48,7 +48,7 @@ Rules:
 - Coordinates: look() tells you the real size. A position you estimate from the shown picture must be scaled to the real size."""
 MORE = """
 - Skills are proven instructions for one kind of job. If one fits, call open_skill first and follow it. Skills here: {skills}.
-- Connected tools (MCP): call use_tools with a name and its tools become available to you. Prefer them for what they are made for, a browser tool for live websites. Connected: {servers}.{memory}"""
+- Connected tools (MCP) answer with text you can use directly; do not repeat with a program what a tool already gave you. Call use_tools with a name and its tools become available to you. Prefer them for what they are made for, a browser tool for live websites. Connected: {servers}.{memory}"""
 
 
 def st(d, **k):
@@ -555,7 +555,7 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
                         r = "Not connected. Connected are: " + (", ".join(S) or "none")
                     else:
                         step(f"Step {n}: connecting {k}")
-                        x = links[k] = links.get(k) or abilities.Server(k, S[k])
+                        x = links[k] = links.get(k) or abilities.Server(k, S[k], folder)
                         have = {t["function"]["name"] for t in tools}
                         new = [t for t in x.tools if f"{k}__{t['name']}"[:64] not in have][:40]
                         tools += [
@@ -579,6 +579,7 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
                         f = os.path.join(folder, f"{k}_{n}_{j + 1}.png")
                         open(f, "wb").write(b)
                         extra += pictures(show([f], folder))
+                        r += f"\nThe picture is saved in the job folder as {os.path.basename(f)}. If it is a result, give this name in finish."
                         seen[os.path.normcase(os.path.abspath(f))] = time.time()
                 elif g in ("web_search", "read_page"):
                     step(f"Step {n}: looking something up")

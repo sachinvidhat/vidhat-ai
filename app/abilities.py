@@ -391,7 +391,7 @@ def program(name):
 class Server:
     """One connected MCP server, started when it is needed and closed after the job."""
 
-    def __init__(s, name, o):
+    def __init__(s, name, o, folder=None):
         s.name, s.url, s.id, s.sid, s.p, s.err = name, o.get("url") or o.get("serverUrl"), 0, None, None, ""
         s.heads = o.get("headers") or {}
         if not s.url:
@@ -399,7 +399,7 @@ class Server:
             exe = program(str(o["command"]))
             env["PATH"] = os.path.dirname(exe) + os.pathsep + os.environ["PATH"]
             s.inbox = queue.Queue()
-            cwd = os.path.join(pc_tools.OUT, "Tool files")
+            cwd = folder or os.path.join(pc_tools.OUT, "Tool files")
             os.makedirs(cwd, exist_ok=True)
             s.p = subprocess.Popen(
                 [exe, *map(str, o.get("args") or [])],
