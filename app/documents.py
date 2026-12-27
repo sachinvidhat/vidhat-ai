@@ -102,6 +102,7 @@ def render(page, target, width=794, height=1123, scale=2):
     """page: a full HTML text or the path of an .html file. target: .pdf, or .png for a picture of the given size."""
     tmp = tempfile.mkdtemp(prefix="page")
     f = page
+    target = os.path.abspath(target)  # a short name would land in the browser's own folder
     try:
         if "<" in page:
             f = os.path.join(tmp, "page.html")

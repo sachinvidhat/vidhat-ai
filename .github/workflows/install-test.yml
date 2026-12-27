@@ -3,13 +3,13 @@ name: Full installation
 on:
   workflow_dispatch:
   push:
-    paths: ["install.bat", "requirements.txt", "app/setup.py", "app/models.json", ".github/workflows/install-test.yml"]
+    paths: ["install.bat", "requirements.txt", "app/setup.py", "app/models.json", "app/documents.py", ".github/workflows/install-test.yml"]
 jobs:
   install:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install
         shell: cmd
         run: call install.bat --yes --small < nul
