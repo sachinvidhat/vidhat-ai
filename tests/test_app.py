@@ -237,11 +237,6 @@ class FilesOfAChat(unittest.TestCase):
 
         p = chat_files.keep("..\\..\\evil.txt", b"x")["path"]
         self.assertTrue(os.path.abspath(p).startswith(os.path.abspath(self.jobs)))
-import sys; sys.path.insert(0,'/home/claude/launcher'); import abilities as A
-open('/tmp/zz.html','w').write('<h1>Yo</h1>')
-s=A.Server('p',{**A.KNOWN['playwright'],'args':A.KNOWN['playwright']['args']+['--headless','--no-sandbox']},'/tmp')
-try: print(s.use('browser_navigate',{'url':'file:///tmp/zz.html'})[0][:300]); print(s.use('browser_snapshot',{})[0][:300])
-finally: s.close()
 
 
 class Formulas(unittest.TestCase):
