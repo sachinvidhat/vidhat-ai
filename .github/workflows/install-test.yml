@@ -3,7 +3,7 @@ name: Full installation
 on:
   workflow_dispatch:
   push:
-    paths: ["*.bat", "requirements.txt", "app/setup.py", "app/models.json", "app/documents.py", "app/config.py", "app/server.py", ".github/workflows/install-test.yml"]
+    paths: ["*.bat", "requirements.txt", "files/**", ".github/workflows/install-test.yml"]
 jobs:
   install:
     runs-on: windows-latest
@@ -21,10 +21,25 @@ jobs:
           $body = @{ model = "Auto"; messages = @(@{ role = "user"; content = "What is 17 times 6? Reply with the number only." }) } | ConvertTo-Json -Depth 5
           $r = Invoke-RestMethod http://127.0.0.1:8090/v1/chat/completions -Method Post -ContentType application/json -Body $body -TimeoutSec 1200
           $r.choices[0].message.content
-          if ($r.choices[0].message.content -notmatch "102") { Get-Content app\engine.log -Tail 40; exit 1 }
+          if ($r.choices[0].message.content -notmatch "102") { Get-Content files\logs\engine.log -Tail 40; exit 1 }
+      - name: Speak, hear it again
+        shell: pwsh
+        run: |
+          Invoke-WebRequest http://127.0.0.1:8090/speak -Method Post -ContentType application/json -Body '{"text":"Please open the monthly report."}' -OutFile a.wav -TimeoutSec 300
+          $t = curl.exe -s -m 600 -F "file=@a.wav" http://127.0.0.1:8090/v1/audio/transcriptions
+          $t
+          if ($t -notmatch "report") { exit 1 }
+      - name: Private search
+        shell: pwsh
+        run: |
+          Invoke-RestMethod http://127.0.0.1:8090/switches -Method Post -Body '{"tor":true}' -TimeoutSec 120
+          foreach ($i in 1..40) { $s = Invoke-RestMethod http://127.0.0.1:8090/switches -Method Post -Body '{}' ; if ($s.tor_ready) { break }; Start-Sleep 3 }
+          $s
+          if (-not $s.tor_ready) { exit 1 }
+          Invoke-RestMethod http://127.0.0.1:8090/switches -Method Post -Body '{"tor":false}'
       - name: Make a PDF
         shell: cmd
-        run: python\Scripts\python.exe -c "import sys; sys.path.insert(0, 'app'); import documents; documents.document('# Test' + chr(10)*2 + 'Works.', 'test.pdf'); print(open('test.pdf', 'rb').read(5))"
+        run: files\python\Scripts\python.exe -c "import sys; sys.path.insert(0, 'files/program'); import documents; documents.document('# Test' + chr(10)*2 + 'Works.', 'test.pdf'); print(open('test.pdf', 'rb').read(5))"
       - name: Stop
         shell: pwsh
         run: |
@@ -34,4 +49,4 @@ jobs:
       - name: Logs
         if: always()
         shell: pwsh
-        run: Get-Content app\server.log, app\models.ini -ErrorAction SilentlyContinue
+        run: Get-Content files\logs\server.log, files\models.ini -ErrorAction SilentlyContinue

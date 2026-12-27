@@ -1,15 +1,15 @@
 # Downloads and personal files
-python/
-app/engine/
-app/models/
-app/tools/
-app/job packages/
-app/recipes/
-app/models.ini*
-app/settings.json
-app/search key.txt
-app/*.log
-app/timing.txt
-app/search health.txt
+files/python/
+files/engines/
+files/models/
+files/logs/
+files/job packages/
+files/program/recipes/
+files/models.ini*
+files/settings.json
+files/*.zip
+files/*.part
+files/*.tar.gz
 AI files/
 __pycache__/
+files/*.on

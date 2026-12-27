@@ -1,0 +1,7 @@
+"""The look of a document."""
+
+STYLE = """@page{size:A4;margin:0}*{box-sizing:border-box}html{-webkit-print-color-adjust:exact}body{margin:0;font:10.5pt/1.45 'Segoe UI','Nirmala UI',Arial,sans-serif;color:#1c2430}
+main{padding:14mm 15mm}h1{font-size:21pt;line-height:1.15;margin:0 0 3mm;color:#1e3a5f;border-bottom:2.5px solid #d08a1e;padding-bottom:2.5mm}h2{font-size:13pt;margin:5mm 0 1.5mm;color:#1e3a5f}h3,h4{font-size:11pt;margin:3.5mm 0 1mm;color:#1e3a5f}
+p{margin:0 0 2mm}ul,ol{margin:0 0 2.5mm;padding-left:6mm}li{margin:0 0 .8mm}table{border-collapse:collapse;width:100%;margin:2mm 0 3.5mm;font-size:9.5pt}th{background:#1e3a5f;color:#fff;text-align:left}th,td{padding:1.5mm 2.2mm;border:1px solid #cfd6df;vertical-align:top}tr:nth-child(even) td{background:#f5f7fa}
+tr,li,blockquote{break-inside:avoid}h1,h2,h3{break-after:avoid}blockquote{margin:0 0 3mm;padding:1.5mm 4mm;border-left:3px solid #d08a1e;background:#fdf7ec}code{font-family:Consolas,monospace;font-size:.92em}pre{background:#f5f7fa;padding:3mm;white-space:pre-wrap}hr{border:0;border-top:1px solid #cfd6df;margin:4mm 0}a{color:#1e5a9c;text-decoration:none}"""
+FIT = """<script>addEventListener('load',()=>{const m=document.querySelector('main'),full=document.createElement('div');full.style.height='296mm';document.body.append(full);const H=full.offsetHeight;full.remove();let z=1;m.style.width='210mm';while(m.getBoundingClientRect().height>H&&z>.55){z-=.02;m.style.zoom=z;m.style.width=(210/z)+'mm'}document.title=z.toFixed(2)})</script>"""

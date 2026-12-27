@@ -1,8 +1,18 @@
 """Checks that need no model, no graphics card and no internet."""
 import json, os, sys, tempfile, unittest, zipfile
 
-APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app")
+APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "files", "program")
 sys.path.insert(0, APP)
+INI = os.path.join(os.path.dirname(APP), "models.ini")  # setup.py writes the real one
+
+
+def setUpModule():
+    if not os.path.exists(INI):
+        with open(INI, "w") as f:
+            f.write("[*]\nparallel = 1\n\n[test]\nrole = main\nname = Test\nmodel = none.gguf\nctx-size = 8192\n")
+        unittest.addModuleCleanup(os.remove, INI)
+
+
 import abilities, documents, pc_tools, setup  # noqa: E402
 
 
@@ -21,7 +31,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(self.choice(6, 16, 100)["main"]["name"], "ornith-9b")
 
     def test_strong_pc_gets_the_jobs_model(self):
-        self.assertEqual(set(self.choice(6, 32, 300)), {"main", "fast", "voice", "jobs"})
+        self.assertEqual(set(self.choice(6, 32, 300)), {"main", "fast", "voice", "jobs", "pictures", "video", "sound", "speech"})
 
     def test_little_disk_space_leaves_the_jobs_model_out(self):
         self.assertNotIn("jobs", self.choice(6, 32, 60))
@@ -44,12 +54,18 @@ class Abilities(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         names = {"SKILLS": "Skills", "FLOWS": "Workflows", "MEMORY": "Memory.md", "SERVERS": "MCP tools.json", "SWITCHES": "Switches.json"}
-        for k, v in names.items():
-            setattr(abilities, k, os.path.join(self.dir, v))
-        self.need, pc_tools.need = pc_tools.need, lambda *a, **k: None
+        self.old = []
+        for k, v in names.items():  # every part of the package that knows the path
+            for m in [m for n, m in sys.modules.items() if n.split(".")[0] == "abilities" and hasattr(m, k)]:
+                self.old.append((m, k, getattr(m, k)))
+                setattr(m, k, os.path.join(self.dir, v))
+        for m in [m for n, m in sys.modules.items() if n.split(".")[0] in ("abilities", "pc_tools") and hasattr(m, "need")]:
+            self.old.append((m, "need", m.need))
+            m.need = lambda *a, **k: None
 
     def tearDown(self):
-        pc_tools.need = self.need
+        for m, k, v in self.old:
+            setattr(m, k, v)
 
     def test_memory(self):
         abilities.remember({"text": "I live in Pune"})
@@ -77,6 +93,31 @@ class Abilities(unittest.TestCase):
     def test_workflow(self):
         abilities.save_workflow({"name": "Monthly report", "steps": ["Read the file", "2. Make a chart"]})
         self.assertEqual(abilities.flow_steps(abilities.flows()["monthly-report"]), ["Read the file", "Make a chart"])
+
+
+class Messages(unittest.TestCase):
+    def test_pictures_and_videos_are_recognised(self):
+        from server.sorting import studio_ask
+
+        way = lambda t: studio_ask([{"role": "user", "content": t}])
+        self.assertEqual(way("create a image of a red car"), "image")
+        self.assertEqual(way("make a 5 second video of a tiger"), "video")
+        self.assertEqual(way("what is a video codec?"), "")
+
+    def test_only_result_files_get_a_download_link(self):
+        import job_runner
+        from server.links import made
+
+        folder = os.path.join(job_runner.JOBS, "test links")
+        os.makedirs(folder, exist_ok=True)
+        f = os.path.join(folder, "a b.xlsx")
+        open(f, "w").close()
+        self.assertIn("a%20b.xlsx?download=1", made([f"Made {f} with 3 rows."]))
+        self.assertEqual(made(["Saved C:\\Windows\\x.txt"]), "")
+        from server.deleting import wipe
+
+        self.assertEqual(wipe(["test links"]), 1)
+        self.assertFalse(os.path.exists(folder))
 
 
 class Risk(unittest.TestCase):

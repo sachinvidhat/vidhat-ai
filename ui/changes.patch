@@ -156,6 +156,71 @@ index 95e7a92..90edf6a 100644
  	{#if showStop}
  		<Button
  			class="group size-8 rounded-full p-0 max-md:size-9 hover:bg-destructive/10!"
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistant.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistant.svelte
+index b640df7..d1ceade 100644
+--- a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistant.svelte
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageAssistant/ChatMessageAssistant.svelte
+@@ -1,4 +1,5 @@
+ <script lang="ts">
++	import ChatMessageTime from '#lib/components/app/chat/ChatMessages/ChatMessageTime.svelte';
+ 	import {
+ 		ChatMessageActionIcons,
+ 		ChatMessageAgentTrace,
+@@ -13,7 +14,7 @@
+ 	import { getChatMessageEditContext } from '#lib/contexts/index.ts';
+ 	import { MessageRole } from '#lib/enums/index.ts';
+ 	import { useProcessingState } from '#lib/hooks/use-processing-state.svelte.ts';
+-	import { chatStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
++	import { chatStore, conversationsStore, modelsStore, serverStore, settingsStore } from '#lib/stores/index.ts';
+ 	import { hasAgenticContent, modelLoadProgressText } from '#lib/utils/index.ts';
+ 
+ 	interface Props {
+@@ -161,6 +162,15 @@
+ 			processingState.startMonitoring();
+ 		}
+ 	});
++
++	// an answer with tools has several turns: it is finished when the last one is
++	const finishedAt = $derived(
++		!isLastAssistantMessage
++			? message.finishedAt
++			: chatStore.isLoading
++				? undefined
++				: (conversationsStore.activeMessages.at(-1)?.finishedAt ?? message.finishedAt)
++	);
+ </script>
+ 
+ <div
+@@ -207,6 +217,10 @@
+ 		</ChatMessageContextMenu>
+ 	{/if}
+ 
++	{#if message.timestamp}
++		<div class="mt-3"><ChatMessageTime from={message.timestamp} isAnswer isRunning={isLastAssistantMessage && isActivelyProcessing} until={finishedAt} /></div>
++	{/if}
++
+ 	{#if displayedModel}
+ 		<div class={['info my-4 grid gap-4 tabular-nums', hidesStatsUntilHover && 'message-meta']}>
+ 			<div class="inline-flex flex-wrap items-start gap-2 text-caption text-muted-foreground">
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageUser/ChatMessageUser.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageUser/ChatMessageUser.svelte
+index d45ff47..d3f79e2 100644
+--- a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageUser/ChatMessageUser.svelte
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessage/ChatMessageUser/ChatMessageUser.svelte
+@@ -1,4 +1,5 @@
+ <script lang="ts">
++	import ChatMessageTime from '#lib/components/app/chat/ChatMessages/ChatMessageTime.svelte';
+ 	import {
+ 		ChatMessageActionIcons,
+ 		ChatMessageContextMenu,
+@@ -123,6 +124,8 @@
+ 		{/if}
+ 
+ 		{#if message.timestamp}
++			<ChatMessageTime from={message.timestamp} />
++
+ 			<div class={['max-w-4/5', !isLastUserMessage && 'message-meta']}>
+ 				<ChatMessageActionIcons actionsPosition="right" justify="end" />
+ 			</div>
 diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte
 index 45e26e5..1823aa6 100644
 --- a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageReasoningBlock.svelte
@@ -181,6 +246,57 @@ index 45e26e5..1823aa6 100644
  	const subtitle = $derived.by(() => {
  		if (isPending && !isStreaming) {
  			return hasReasoningError ? REASONING_SUBTITLE_ERROR : REASONING_SUBTITLE_CANCELLED;
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageTime.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageTime.svelte
+new file mode 100644
+index 0000000..b794c12
+--- /dev/null
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatMessages/ChatMessageTime.svelte
+@@ -0,0 +1,45 @@
++<script lang="ts">
++	import { useNow } from '#lib/hooks/use-now.svelte.ts';
++
++	interface Props {
++		/** When the message was sent, or the answer was started. */
++		from: number;
++		/** When the answer was complete. */
++		until?: number;
++		isAnswer?: boolean;
++		/** The answer is being made right now: show the seconds. */
++		isRunning?: boolean;
++	}
++
++	let { from, isAnswer = false, isRunning = false, until }: Props = $props();
++
++	const now = useNow(() => isRunning && !until);
++
++	const clock = (ms: number) => {
++		const date = new Date(ms);
++		const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
++
++		return date.toDateString() === new Date().toDateString()
++			? time
++			: `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
++	};
++	const took = (ms: number) => {
++		const seconds = Math.max(1, Math.round(ms / 1000));
++
++		return seconds < 90 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
++	};
++</script>
++
++{#if !isAnswer}
++	<time class="text-caption text-muted-foreground" title={new Date(from).toLocaleString()}
++		>{clock(from)}</time
++	>
++{:else if until}
++	<time class="text-caption text-muted-foreground" title={new Date(until).toLocaleString()}
++		>Answered {clock(until)} · took {took(until - from)}</time
++	>
++{:else}
++	<time class="text-caption text-muted-foreground" title={new Date(from).toLocaleString()}
++		>Started {clock(from)}{isRunning ? ` · ${took(now.current - from)} so far` : ''}</time
++	>
++{/if}
 diff --git a/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte b/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte
 new file mode 100644
 index 0000000..f846746
@@ -480,6 +596,84 @@ index f1109de..206ab22 100644
  
  		return options.some((option) => option.model === currentModel);
  	});
+diff --git a/ui/apps/chat/src/lib/services/database.service.ts b/ui/apps/chat/src/lib/services/database.service.ts
+index 17bb66f..2ec577f 100644
+--- a/ui/apps/chat/src/lib/services/database.service.ts
++++ b/ui/apps/chat/src/lib/services/database.service.ts
+@@ -37,6 +37,27 @@ class LlamaUiDatabase extends Dexie {
+ 
+ const db = new LlamaUiDatabase();
+ 
++/**
++ * Deletes what the chats made on this PC (pictures, videos, documents) together
++ * with the chats. A folder another chat still shows is kept.
++ */
++async function forgetFiles(ids: string[]): Promise<void> {
++	const gone = new Set(ids);
++	const folders = new Set<string>();
++	const kept = new Set<string>();
++
++	await db[IDXDB_TABLES.messages].each((message) => {
++		for (const match of String(message.content ?? '').matchAll(/\/jobs\/([^)\s"/]+)\//g)) {
++			(gone.has(message.convId) ? folders : kept).add(decodeURIComponent(match[1]));
++		}
++	});
++
++	await fetch('/forget', {
++		body: JSON.stringify({ chats: ids, folders: [...folders].filter((f) => !kept.has(f)) }),
++		method: 'POST'
++	}).catch(() => {});
++}
++
+ export class DatabaseService {
+ 	/**
+ 	 * Deletes multiple conversations in a single transaction. Each deleted
+@@ -51,6 +72,8 @@ export class DatabaseService {
+ 
+ 		if (cleanIds.length === 0) return;
+ 
++		await forgetFiles(cleanIds);
++
+ 		const idSet = new Set(cleanIds);
+ 
+ 		await db.transaction(
+@@ -325,6 +348,8 @@ export class DatabaseService {
+ 		id: string,
+ 		options?: { deleteWithForks?: boolean }
+ 	): Promise<void> {
++		await forgetFiles([id]);
++
+ 		await db.transaction(
+ 			'rw',
+ 			[db[IDXDB_TABLES.conversations], db[IDXDB_TABLES.messages]],
+diff --git a/ui/apps/chat/src/lib/stores/chat/index.svelte.ts b/ui/apps/chat/src/lib/stores/chat/index.svelte.ts
+index d98b481..d7c3fa2 100644
+--- a/ui/apps/chat/src/lib/stores/chat/index.svelte.ts
++++ b/ui/apps/chat/src/lib/stores/chat/index.svelte.ts
+@@ -1163,8 +1163,15 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
+ 				timings: ChatMessageTimings | undefined,
+ 				toolCalls: import('#lib/types/api.js').ApiChatCompletionToolCall[] | undefined
+ 			) => {
++				const finishedAt = Date.now();
++
++				// a stopped answer comes back empty: keep what was already written
++				content = content || streamedContent;
++				reasoningContent = reasoningContent || streamedReasoningContent;
++
+ 				const updateData: Record<string, unknown> = {
+ 					content,
++					finishedAt,
+ 					reasoningContent: reasoningContent || undefined,
+ 					timings,
+ 					toolCalls: toolCalls ? JSON.stringify(toolCalls) : ''
+@@ -1176,6 +1183,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
+ 				const idx = conversationsStore.findMessageIndex(currentMessageId);
+ 				const uiUpdate: Partial<DatabaseMessage> = {
+ 					content,
++					finishedAt,
+ 					reasoningContent: reasoningContent || undefined,
+ 					toolCalls: toolCalls ? JSON.stringify(toolCalls) : ''
+ 				};
 diff --git a/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts b/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
 index 52207f3..0e20aab 100644
 --- a/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
@@ -553,6 +747,19 @@ index 6f028a6..91afe39 100644
  
  		return saved === 'true';
  	}
+diff --git a/ui/apps/chat/src/lib/types/database.d.ts b/ui/apps/chat/src/lib/types/database.d.ts
+index 9d25e96..baba946 100644
+--- a/ui/apps/chat/src/lib/types/database.d.ts
++++ b/ui/apps/chat/src/lib/types/database.d.ts
+@@ -128,6 +128,8 @@ export interface DatabaseMessage {
+ 	convId: string;
+ 	type: ChatMessageType;
+ 	timestamp: number;
++	/** When the answer was complete. */
++	finishedAt?: number;
+ 	role: ChatRole;
+ 	content: string;
+ 	parent: string | null;
 diff --git a/ui/apps/chat/src/lib/utils/voice-mode.ts b/ui/apps/chat/src/lib/utils/voice-mode.ts
 index 1625080..f5f12f2 100644
 --- a/ui/apps/chat/src/lib/utils/voice-mode.ts

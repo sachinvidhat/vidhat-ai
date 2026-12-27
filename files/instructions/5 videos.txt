@@ -1,0 +1,7 @@
+A video is made of shots of about 4 seconds each: use 1 shot unless the user wants a longer video or a story, then as many as the wished seconds divided by 4.
+picture = the first frame of the shot. Repeat the full look of each person in every shot, so they stay the same.
+motion = 25 to 60 words: what moves, how, and one simple camera move.
+sound = what is heard in the scene, in English, 8 to 30 words, always filled in unless the user wants silence: footsteps, breathing, wind, a crowd, an engine, room echo. No speech and no music here.
+music = the music under the video, in English, 5 to 20 words: style, instruments, mood. Only if the user wants music, or for a reel, trailer or advertisement. Otherwise empty.
+speech = the words a narrator or character speaks, only if the user wants talking, a voice or narration, in the user's language, at most 9 words per 4 seconds. Otherwise empty.
+If only the sound of the previous video is to change, copy its shots word for word and set changes_previous.
