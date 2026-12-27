@@ -380,7 +380,7 @@ class Runner:
             s.tell(s.name, "unloaded")
         s.name = s.proc = None
 
-    def start(s, n, exe, env):
+    def start(s, n, exe, env, tight=False):
         with socket.socket() as f:
             f.bind(("127.0.0.1", 0))
             s.port = f.getsockname()[1]  # a free private port, so an old engine is never mistaken for the new one
@@ -402,6 +402,11 @@ class Runner:
         big = json.loads(opts.pop("big-options", "{}"))
         if s.big:
             opts = {k: v for k, v in {**opts, **big}.items() if v is not None}
+        if tight:  # other programs use the graphics card as well: take much less of it
+            if "moe-cache-mib" in opts:
+                opts["moe-cache-mib"] = str(int(opts["moe-cache-mib"]) // 3)
+            else:
+                opts = {**{k: v for k, v in opts.items() if k not in ("n-gpu-layers", "fit")}, "fit-target": "1500"}
         for k, v in opts.items():
             if k in ("load-on-startup", "about", "role", "name") or v == "false" or s.cpu and k == "n-gpu-layers":
                 continue
@@ -485,6 +490,14 @@ class Runner:
                 open(os.path.join(HERE, "engine.log"), "w").close()
                 s.engine = "llama.cpp"
                 ok = s.start(n, ENGINE, None) if os.path.exists(ENGINE) else False
+                if (
+                    not ok
+                    and "out of memory"
+                    in open(os.path.join(HERE, "engine.log"), encoding="utf-8", errors="replace").read()[-6000:]
+                ):
+                    print("The graphics card is partly in use. Trying again with less.", flush=True)
+                    time.sleep(3)
+                    ok = s.start(n, ENGINE, None, True)
                 if not ok:
                     s.stop()
                     s.tell(n, "failed")
@@ -1562,16 +1575,28 @@ def do_job(n, ms, step, heavy=False, **how):
             time.sleep(3)
         if rendering():
             raise TimeoutError
-        if JOBBER and JOBBER != n and (heavy or media or HEAVY.search(words_of(ms[-1])[:1500])):
+        if (
+            JOBBER
+            and JOBBER != n
+            and time.time() > getattr(RUN, "no_jobs_model", 0)
+            and (heavy or media or HEAVY.search(words_of(ms[-1])[:1500]))
+        ):
             step("Loading the model for jobs, about a minute")
             RUN.release()
             n = JOBBER
             try:
                 RUN.take(n, True)
-            except Exception:
-                with RUN.cv:
-                    RUN.busy += 1  # the caller will release once more
-                raise
+            except Exception as e:  # not enough memory for it just now: the everyday model does the job
+                print(e, flush=True)
+                step("The model for jobs did not fit into memory. Working with the everyday model")
+                n = SMART
+                RUN.no_jobs_model = time.time() + 1800
+                try:
+                    RUN.take(n, True)
+                except Exception:
+                    with RUN.cv:
+                        RUN.busy += 1  # the caller will release once more
+                    raise
         return chatter(n)
 
     msg, files, folder, good = job_runner.run(words_of(ms[-1]), talk, media, ready, step, **how)
@@ -2204,7 +2229,7 @@ def workflow(n, base, q, step, past, media):
             os.path.join(job_runner.JOBS, x)
             for x in (os.listdir(job_runner.JOBS) if os.path.isdir(job_runner.JOBS) else [])
         )
-        if "[ ]" in abilities.read(file(d, "tasks"))
+        if re.search(r"\[[ !]\]", abilities.read(file(d, "tasks")))
     ]
     if open_ and re.search(
         r"\b(continue|go on|carry on|resume|start (it|the tasks?)|do the (rest|tasks?)|approved?|go ahead|yes)\b",
@@ -2254,7 +2279,7 @@ def workflow(n, base, q, step, past, media):
         save("design", b)
         step("Stage 3 of 4: the task list")
         c = w(
-            "Write tasks.md: # Tasks, then 2 to 7 lines, each exactly like: - [ ] what to make or do, with file names, and how to check it (requirement 1, 3). In the order of work; each task leaves something that runs. The last task tests everything against the requirements and writes README.md with how to use it. Only these lines.",
+            "Write tasks.md: # Tasks, then as few lines as sensible, 2 to 5. One small file or page is ONE task with all its functions; a new task only for a separate file or a part of more than about 150 lines. Each line exactly like: - [ ] what to make or do, with file names, and how to check it (requirement 1, 3). In the order of work; each task leaves something that runs. The last task tests everything against the requirements and writes README.md with how to use it. Only these lines.",
             ask + "\n\n" + a + "\n\n" + b,
             700,
         )
@@ -2265,7 +2290,7 @@ def workflow(n, base, q, step, past, media):
             re.I,
         ):
             return f"{a}\n\n---\n\n{b}\n\n---\n\n{c}\n\nThe three files are in `{folder}`. Change them if you like, then write **go on with the tasks**."
-    todo = [l for l in abilities.read(file(folder, "tasks")).splitlines() if "[ ]" in l]
+    todo = [l for l in abilities.read(file(folder, "tasks")).splitlines() if re.search(r"\[[ !]\]", l)]
     told, last = [], ""
     for i, l in enumerate(todo, 1):
         x = l.split("]", 1)[1].strip()
@@ -2291,10 +2316,13 @@ def workflow(n, base, q, step, past, media):
         except (PermissionError, TimeoutError, OSError):
             raise
         except Exception as e:
-            last = f"{type(e).__name__}: {e}"
+            last = f"This task failed: {type(e).__name__}: {e}"
             good = False
+            step(last)
         t = abilities.read(file(folder, "tasks"))
-        abilities.write(file(folder, "tasks"), t.replace(l, l.replace("[ ]", "[x]" if good else "[!]"), 1))
+        abilities.write(
+            file(folder, "tasks"), t.replace(l, re.sub(r"\[[ !]\]", "[x]" if good else "[!]", l, count=1), 1)
+        )
         told.append(f"- {'Done' if good else '**Not finished**'}: {x}")
     return (
         "**What was done**\n"
