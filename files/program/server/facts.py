@@ -78,7 +78,7 @@ def exact(n, base, found, q):
     )
 
 
-def careful(n, body, q, step):
+def careful(n, body, q, step, aim=None):
     """Sources first, then an answer written from them, then a check of that answer. Only the checked text is returned."""
     ms = body["messages"]
     base = ms[0]["content"]
@@ -88,6 +88,27 @@ def careful(n, body, q, step):
     )  # on the processor every page read costs a minute, so read less and skip the thinking pass. The proof of each sentence always stays
     if slow:
         step("A video render is using the graphics card, so this runs on the processor and is slower")
+    step("Finding out what is meant")
+    talk = [m for m in ms[1:] if m.get("role") in ("user", "assistant") and m.get("content")][-6:]
+    talk = [{**m, "content": words_of(m)[:1200]} for m in talk]
+    p = think(
+        n,
+        [{"role": "system", "content": PLAN.replace("{now}", time.strftime("%d %B %Y"))}]
+        + talk[:-1]
+        + [{"role": "user", "content": "Last message: " + q + "\n\nReply with the six lines."}],
+        330,
+        temp=0,
+    )
+    where = re.search(r"WHERE:\W*(HERE|NONE|WEB)\b", p)
+    where = where[1] if where else "NONE" if re.match(r"\W*NONE\b", p) else "WEB"
+    asks = re.search(r"ASKS:\s*(.+)", p)
+    asks = asks[1].strip(' *<>"')[:900] if asks else ""
+    if aim is not None:
+        aim.update(where=where, asks=asks)
+    if where != "WEB":  # the web does not know the user's files or this chat
+        return PASS
+    if len(asks) > 5 and len(talk) > 1:  # from here on the question stands on its own
+        q = asks
     second = ""
     if websearch.strict(q) and not PAST.search(q):  # nothing about the user's own case leaves this PC
         step("Reading the official page")
@@ -110,17 +131,6 @@ def careful(n, body, q, step):
                 + MARK
                 + "*Headlines as published. I have not checked whether they are true. Paste a link here to ask about a story.*"
             )
-    talk = [m for m in ms[1:] if m.get("role") in ("user", "assistant") and m.get("content")][-4:]
-    talk = [{**m, "content": words_of(m)[:900]} for m in talk]
-    p = think(
-        n,
-        [{"role": "system", "content": PLAN}]
-        + talk[:-1]
-        + [{"role": "user", "content": "Last message: " + q + "\n\nReply with the four lines, or NONE."}],
-        170,
-    )
-    if re.match(r"\W*NONE\b", p):
-        return PASS
     a = re.search(r"WIKI:\s*(.+)", p)
     b = re.search(r"WEB:\s*(.+)", p)
     a, b = a[1].strip(' *<>"')[:100] if a else "", b[1].strip(' *<>"')[:150] if b else ""

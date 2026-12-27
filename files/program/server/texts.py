@@ -17,13 +17,17 @@ Now write the whole answer again as a fresh reply to the user.
 - Keep everything else you wrote that the SOURCES show, and add an important point or side from the SOURCES that is missing.
 - The first sentence answers the question. Introduce every person, law and event before you refer to it, so that nothing hangs in the air.
 - Answer every part of the question. Never mention this check, "the sources" or "the provided text", or an earlier answer."""
-PLAN = """Decide what to look up so the user's last message can be answered with checked facts. Reply with exactly these four lines and nothing else:
+PLAN = """Today is {now}. Decide where the answer to the user's last message is found, and what to look up if it is on the web. Read the earlier messages first: people do not repeat what they talk about. Reply with exactly these six lines and nothing else:
+ASKS: <the last message as one complete question that anybody understands without the chat. Fill in what a short name, "it", "that", "the file", "there" or a half sentence refers to, with the full names, file names and their folders from the chat. Correct typing and dictation mistakes: "create dot py" is create.py. If nothing is missing, repeat the message>
+WHERE: <one word.
+HERE: it is about the user's own files, folders, programs, pictures or settings, about this assistant and its files, or about something said, shown or made in this chat. A name that was the user's file, folder, project or thing earlier in this chat still means exactly that, also when the same word has a general meaning.
+NONE: small talk, opinions on the user's own life, creative writing.
+WEB: only public knowledge about the world: people, places, events, products, prices, laws, science>
 WIKI: <title of the English Wikipedia article most likely to hold the answer; if the question covers several events, places, people or sides, give up to three exact article titles about the most important ones, separated by semicolons. Prefer specific articles over general ones such as History of India>
-WEB: <5 to 9 English search words, with the place, year and official body if useful>
+WEB: <5 to 9 English search words, with the place and official body if useful; a year only if the question is about that year>
 PLACES: <only if the answer needs weather now or tonight: the towns, separated by commas; otherwise a dash>
 ASSUMES: <if the question treats a specific claim as already true (someone won or lost something, a city lies on a river, a person said or did something, an event happened), write only that claim as a short plain sentence, such as: India lost the 1983 final. Otherwise a dash>
-Use the scientific or official name, for example Rayleigh scattering for why the sky is blue. If it is a follow-up, use the earlier messages to fill in what it refers to. Leave out names or details of private people.
-If the message needs no facts at all (small talk, opinions on the user's own life, creative writing), reply only: NONE"""
+Use the scientific or official name, for example Rayleigh scattering for why the sky is blue. WIKI and WEB must fit ASKS, not only the words of the last message. Leave out names or details of private people. If WHERE is not WEB, write a dash in the last four lines."""
 PROOF = """Prove the answer below, sentence by sentence, from the SOURCES. For each numbered sentence write one line:
 number | the 6 to 20 consecutive words, copied exactly from one source, that show the sentence is true
 If no source shows it, write: number | NONE

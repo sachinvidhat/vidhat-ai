@@ -322,18 +322,26 @@ class PagePost(PageBase):
 
                         if s.say(body, "Auto" if named == "Smart" else named, work):
                             return
+                    aim = {}
                     if (
                         n != PAGE.get("Fast") and not media and not reads and lookup(q) and not websearch.off()
                     ):  # every model except Fast answers facts from sources
                         if s.say(
                             body,
                             "Auto" if named == "Smart" else named,
-                            lambda step: careful(n, body, q, step)
+                            lambda step: careful(n, body, q, step, aim)
                             or "I could not reach my sources just now, so I would rather not guess. Please check the internet connection and ask again.",
                         ):
                             return
+                    here = aim.get("where") == "HERE"
+                    if here and aim["asks"] and isinstance(last.get("content"), str):
+                        last["content"] += (
+                            f"\n\n(Meant is: {aim['asks']} If this is about a file, folder or program on this PC, open it with the tools now, "
+                            "also when it was opened before, and answer from what it really holds.)"
+                        )
                     if (
                         n != PAGE.get("Fast")
+                        and not here
                         and last.get("role") == "user"
                         and not reads
                         and NAMEY.search(q)
@@ -370,6 +378,7 @@ class PagePost(PageBase):
                         and not OWN.search(asked)
                         and not media
                         and not reads
+                        and not here
                     ):
                         note = UNSURE
                 shorten(n, body)
