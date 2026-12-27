@@ -27,7 +27,7 @@ MODELS = os.path.join(HERE, "models")
 ENGINES = os.path.join(HERE, "engines")
 ENGINE_VERSION = "b13718"
 RELEASE = f"https://github.com/ggml-org/llama.cpp/releases/download/{ENGINE_VERSION}/"
-FFMPEG = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip"
+FFMPEG = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases?per_page=12"
 GB = 1e9
 PICTURES = "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/tags/master-1307-0a45f1e"
 SOUND = "https://api.github.com/repos/0xShug0/audio.cpp/releases/tags/v0.9.9"
@@ -230,14 +230,15 @@ def model_folder(repo, folder, target):
 
 
 def release_file(release, *words):
-    """(address, sha256) of the file of a GitHub release whose name holds all these patterns."""
+    """(address, sha256) of the file of a GitHub release whose name holds all these patterns. Of a list, the newest that has it."""
     token = os.environ.get("GITHUB_TOKEN")
     with ask_web(release, {"Authorization": f"Bearer {token}"} if token else None) as r:
-        files = json.load(r)["assets"]
+        found = json.load(r)
+    files = [f for one in (found if isinstance(found, list) else [found]) for f in one["assets"]]
     fit = [f for f in files if all(re.search(w, f["name"], re.I) for w in words)]
     if not fit:
         raise SystemExit(f"Nothing fits {words} in {release}. There is: " + ", ".join(f["name"] for f in files))
-    best = min(fit, key=lambda f: len(f["name"]))
+    best = fit[0] if isinstance(found, list) else min(fit, key=lambda f: len(f["name"]))
     return best["browser_download_url"], (best.get("digest") or "").removeprefix("sha256:") or None
 
 
@@ -315,11 +316,16 @@ def get_tor():
     os.remove(f)
 
 
+def ffmpeg_file():
+    return release_file(FFMPEG, r"win64-lgpl(-[\d.]+)?\.zip$")
+
+
 def get_ffmpeg():
     folder = os.path.join(ENGINES, "ffmpeg")
     if shutil.which("ffmpeg") and shutil.which("ffprobe") or os.path.exists(os.path.join(folder, "ffmpeg.exe")):
         return print("  have it    ffmpeg")
-    get(FFMPEG, None, folder, "ffmpeg (sound and video)", {"ffmpeg.exe", "ffprobe.exe"})
+    url, sha = ffmpeg_file()
+    get(url, sha, folder, "ffmpeg (sound and video)", {"ffmpeg.exe", "ffprobe.exe"})
 
 
 def get_models(m):
@@ -355,7 +361,7 @@ def check(catalog):
         test(f"llama.cpp {kind}", lambda: there(f"{RELEASE}llama-{ENGINE_VERSION}-bin-win-{name}-x64.zip"))
         test(f"pictures {kind}", lambda: [os.path.basename(u) for u, _ in picture_files(kind)])
     test("sound", lambda: [os.path.basename(u) for u, _ in sound_files()])
-    test("ffmpeg", lambda: there(FFMPEG))
+    test("ffmpeg", lambda: os.path.basename(ffmpeg_file()[0]))
     test("tor", lambda: "with checksum" if tor_file()[1] else 1 / 0)
     for m in [m for role in ("main", "fast", "jobs", "voice") for m in catalog[role]] + list(catalog["parts"].values()):
         files = [(m["repo"], f) for f in [m.get("file"), *m.get("more", [])] if f]
