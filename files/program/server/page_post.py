@@ -14,7 +14,7 @@ import config
 import websearch
 from server.activity import SEEN
 from server.conductor import several
-from server.deleting import sweep, wipe
+from server.deleting import folders_of, sweep, wipe
 from server.facts import careful
 from server.gpu import rendering
 from server.hearing import Ears
@@ -113,7 +113,11 @@ class PagePost(PageBase):
     def post_forget(s, raw):
         """a chat was deleted: its files go too, not into the bin"""
         d = json.loads(raw or b"{}")
-        gone = sweep() if d.get("incognito") else wipe(d.get("folders") or [], bool(d.get("all")))
+        gone = (
+            sweep()
+            if d.get("incognito")
+            else wipe((d.get("folders") or []) + folders_of([x for x in d.get("chats") or [] if x]), bool(d.get("all")))
+        )
         if d.get("all"):
             Tape.all.clear()
             for f in (abilities.MEMORY, os.path.join(HERE, "logs", "timing.txt")):

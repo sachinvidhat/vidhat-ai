@@ -13,7 +13,7 @@ from server.messages import words_of
 from server.paths import APP, HOSTS, KEY
 from server.runner import RUN
 from server.tape import Stopped, Tape
-from server.texts import PASS, SECRET, UNSURE
+from server.texts import OWNER, PASS, SECRET, UNSURE
 from server.thinking import LIVE
 
 
@@ -121,11 +121,7 @@ class PageBase(http.server.SimpleHTTPRequestHandler):
         out({"role": "assistant"})
         LIVE.out = out
         LIVE.total = total = {}
-        before = (
-            set(os.listdir(job_runner.JOBS))
-            if s.headers.get("X-Incognito") and os.path.isdir(job_runner.JOBS)
-            else None
-        )
+        before = set(os.listdir(job_runner.JOBS)) if os.path.isdir(job_runner.JOBS) else set()
         try:
             t = make(lambda x: out({"reasoning_content": x + "...\n"}))
         except Stopped:
@@ -140,13 +136,12 @@ class PageBase(http.server.SimpleHTTPRequestHandler):
         finally:
             done.set()
             LIVE.out = LIVE.total = None
-            for f in (
-                set(os.listdir(job_runner.JOBS)) - before
-                if before is not None and os.path.isdir(job_runner.JOBS)
-                else ()
-            ):
-                try:
-                    open(os.path.join(job_runner.JOBS, f, SECRET), "w").close()
+            secret = bool(s.headers.get("X-Incognito"))
+            chat = (s.headers.get("X-Conversation-Id") or "").split("::")[0]
+            for f in set(os.listdir(job_runner.JOBS)) - before if os.path.isdir(job_runner.JOBS) else ():
+                try:  # remember whose results these are, so they go with the chat, also after Stop
+                    with open(os.path.join(job_runner.JOBS, f, SECRET if secret else OWNER), "w") as h:
+                        h.write("" if secret else chat)
                 except OSError:
                     pass
         if t is PASS:  # nothing to look up: answer in the ordinary way, in the same stream

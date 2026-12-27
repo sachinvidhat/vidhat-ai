@@ -4,7 +4,7 @@ import os
 import shutil
 
 import job_runner
-from server.texts import SECRET
+from server.texts import OWNER, SECRET
 
 
 def wipe(folders, everything=False):
@@ -30,3 +30,16 @@ def sweep():
     return wipe(
         [f for f in (os.listdir(root) if os.path.isdir(root) else []) if os.path.exists(os.path.join(root, f, SECRET))]
     )
+
+
+def folders_of(chats):
+    """The result folders these chats made, also those of stopped jobs."""
+    found = []
+    for f in os.listdir(job_runner.JOBS) if os.path.isdir(job_runner.JOBS) else []:
+        try:
+            with open(os.path.join(job_runner.JOBS, f, OWNER)) as h:
+                if h.read().strip() in chats:
+                    found.append(f)
+        except OSError:
+            pass
+    return found

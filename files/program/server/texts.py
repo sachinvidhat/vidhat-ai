@@ -77,4 +77,5 @@ SORT = config.instructions("6 sorting a message")
 STRICT = "I don't make sexual pictures or videos of children or of real people. Anything else is fine: change the request and send it again."
 MAKER = config.instructions("4 pictures")
 FILMER = config.instructions("5 videos")
+OWNER = ".chat"  # holds the number of the chat that made a result folder
 SECRET = ".incognito"  # marks the result folders of incognito chats, so they never outlive the chat

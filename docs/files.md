@@ -2,11 +2,11 @@
 
 Everything runs on this PC. The chat page is http://127.0.0.1:8090 and cannot be reached from other computers.
 
-## Opensky AI
+## The main folder
 | | |
 |---|---|
-| `Open AI.bat` | turns the AI on and opens the chat page |
-| `Stop AI.bat` | turns it off and frees the memory |
+| `start.bat` | turns the AI on and opens the chat page |
+| `stop.bat` | turns it off and frees the memory |
 | `AI files` | what you make: jobs, pictures, videos, documents, skills, workflows, memory |
 | `files` | the program itself, see below |
 
@@ -18,7 +18,7 @@ Everything runs on this PC. The chat page is http://127.0.0.1:8090 and cannot be
 | `instructions` | what the models are told, in plain text. Change them as you like and restart |
 | `program` | the Python files and the chat page |
 | `models` | the models: chat models, `pictures` (pictures and videos), `voice`, `sound` (sounds and music for videos) |
-| `engines` | the programs that run the models: `chat` (llama.cpp), `pictures` (stable-diffusion.cpp), `sound` (audio.cpp), `voice`, `tor` |
+| `engines` | the programs that run the models: `chat` (llama.cpp), `pictures` (stable-diffusion.cpp), `sound` (audio.cpp), `voice`, `tor`, `ffmpeg` |
 | `job packages` | Python packages that jobs added |
 | `logs` | the last errors and how long answers took. Never what you wrote, and no names of results |
 
@@ -48,6 +48,7 @@ The files have one job each. A folder is one topic.
 | `handler.py` | Puts the parts of the page server together. |
 | `hearing.py` | Speech to text. |
 | `jobs.py` | Hands work on files and data to the job runner. |
+| `links.py` | Download links under the answers. |
 | `long_chats.py` | Keeps long chats inside the model's memory by summing up their oldest part. |
 | `messages.py` | Small helpers that read a chat message. |
 | `model_list.py` | Which models there are and what each is used for. |
@@ -158,7 +159,7 @@ The main ones are text files in `instructions`. Shorter working notes inside the
 ## Every limit
 | Limit | Where | Change it |
 |---|---|---|
-| Yes/No questions before a job or a tool | `settings.json`, `ask` | now `"never"`: nothing asks. `"always"` or `"important"` turns them on |
+| Yes/No questions before a job or a tool | `settings.json`, `ask` | `"always"`, `"important"` or `"never"` |
 | Passwords, keys and card numbers are not saved in the memory; folders with passwords are not opened | `abilities\memory.py`, `pc_tools\settings.py` SECRET | protects you |
 | Web pages cannot reach your home network, other websites cannot use your AI | `websearch\download.py` `check`, `server\page_base.py` `fair` | protects you |
 | Facts are looked up and unproven sentences are removed | `server\facts.py`, `server\proof.py` | begin a message with "quick" |

@@ -2,7 +2,7 @@
 
 ## How they are chosen
 
-The setup measures graphics memory, memory and free disk space and takes the first model in each group of `app/models.json` that fits.
+The setup measures graphics memory, memory and free disk space and takes the first model in each group of `files/program/models.json` that fits.
 
 | Your PC | Auto uses | Also installed |
 |---|---|---|
@@ -11,11 +11,20 @@ The setup measures graphics memory, memory and free disk space and takes the fir
 | 32 GB memory, card with 6 GB or more | Gemma 4 26B compact, shared between card and memory | Fast, voice typing, Qwen 4 35B for jobs |
 | Card with 20 GB or more | Gemma 4 26B completely on the card | the same |
 
+Pictures need a card with 4 GB and 16 GB of memory; videos 6 GB and 24 GB. The setup adds them when they fit:
+
+| For | Model | Download |
+|---|---|---|
+| Pictures | Z-Image Turbo | 8.5 GB |
+| Videos | Wan 2.2 5B Turbo (non-commercial licence) | 7.2 GB |
+| Sounds and music | Stable Audio 3 small | 3.6 GB |
+| Speech | Supertonic 3 | 0.5 GB |
+
 See the choice for your PC without installing: `install.bat --plan`.
 
 ## Changing a model
 
-`app/models.ini` lists the installed models. Add any GGUF model that llama.cpp can run:
+`files/models.ini` lists the installed models. Add any GGUF model that llama.cpp can run:
 
 ```ini
 [my-model]
@@ -33,7 +42,7 @@ load-on-startup = true
 
 Restart with `stop.bat` and `start.bat`.
 
-To change what the setup offers, edit `app/models.json`: repository, file name, size, and the memory it needs.
+To change what the setup offers, edit `files/program/models.json`: repository, file name, size, and the memory it needs.
 
 ## Uncensored models
 

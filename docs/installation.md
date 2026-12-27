@@ -13,16 +13,19 @@
 | `install.bat` | Shows the plan, asks, installs |
 | `install.bat --plan` | Only shows which models fit this PC |
 | `install.bat --yes` | Installs without asking |
-| `install.bat --small` | Leaves out the 28 GB model for photo, video and data jobs |
+| `install.bat --small` | Only chat and voice: leaves out the job model, pictures, videos and sounds |
+| `install.bat --check` | Tests that every download still exists |
 
 ## What is downloaded
 
 | Part | From | Goes to |
 |---|---|---|
-| Python 3.12 and packages | Astral, PyPI | `python`, `app\tools` |
-| llama.cpp, for NVIDIA, Vulkan or processor | GitHub | `app\engine` |
-| ffmpeg, if it is missing | GitHub | `app\tools` |
-| Models | Hugging Face | `app\models` |
+| Python 3.12 and packages | Astral, PyPI | `files\python`, `files\engines` |
+| llama.cpp, for NVIDIA, Vulkan or processor | GitHub | `files\engines\chat` |
+| stable-diffusion.cpp and audio.cpp, if pictures and sounds fit | GitHub | `files\engines` |
+| ffmpeg, if it is missing | GitHub | `files\engines\ffmpeg` |
+| Tor, for private search | Tor Project | `files\engines\tor` |
+| Models | Hugging Face | `files\models` |
 
 Model files are checked with the SHA-256 value that Hugging Face publishes.
 
@@ -32,7 +35,7 @@ Replace the program files with the new version and run `install.bat` again. Your
 
 ## Moving
 
-Move the whole folder, delete `python` in it, and run `install.bat` again. Models are not downloaded twice.
+Move the whole folder, delete `files\python`, and run `install.bat` again. Models are not downloaded twice.
 
 ## Removing
 
@@ -42,8 +45,8 @@ Run `stop.bat`, then delete the folder.
 
 | Problem | What to do |
 |---|---|
-| "Vidhat AI did not start" | The reason is in `app\server.log`. |
-| The model does not load | See `app\engine.log`. Usually memory is short: close large programs, or run `install.bat --small`. |
+| "Vidhat AI did not start" | The reason is in `files\logs\server.log`. |
+| The model does not load | See `files\logs\engine.log`. Usually memory is short: close large programs, or run `install.bat --small`. |
 | Answers are slow | Check that other programs do not use the graphics card or the processor heavily. The speed is shown under every answer. |
 | "The web search did not answer" | The free search services limit how often they answer. Wait 15 minutes, or add a key (see [Settings](settings.md)). |
 | Windows warns about the .bat file | Files from the internet are marked. Right-click the file, Properties, Unblock. |

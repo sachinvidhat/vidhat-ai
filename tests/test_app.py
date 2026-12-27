@@ -114,9 +114,12 @@ class Messages(unittest.TestCase):
         open(f, "w").close()
         self.assertIn("a%20b.xlsx?download=1", made([f"Made {f} with 3 rows."]))
         self.assertEqual(made(["Saved C:\\Windows\\x.txt"]), "")
-        from server.deleting import wipe
+        from server.deleting import folders_of, wipe
 
-        self.assertEqual(wipe(["test links"]), 1)
+        with open(os.path.join(folder, ".chat"), "w") as h:
+            h.write("chat-1")
+        self.assertEqual(folders_of(["chat-2"]), [])
+        self.assertEqual(wipe(folders_of(["chat-1"])), 1)
         self.assertFalse(os.path.exists(folder))
 
 

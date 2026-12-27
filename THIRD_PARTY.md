@@ -2,11 +2,18 @@
 
 | Part | Licence | How it is used |
 |---|---|---|
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) and its chat page | MIT, Copyright (c) 2023-2026 The ggml authors | `app/page` is a changed build; the engine is downloaded |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) and its chat page | MIT, Copyright (c) 2023-2026 The ggml authors | `files/program/app` is a changed build; the engine is downloaded |
 | [ffmpeg](https://ffmpeg.org) ([builds](https://github.com/BtbN/FFmpeg-Builds)) | LGPL | downloaded |
 | [uv](https://github.com/astral-sh/uv), [Python](https://python.org) | MIT or Apache 2.0, PSF | downloaded |
 | Python packages in `requirements.txt` | see each package | downloaded |
 | [LaMa](https://github.com/opencv/opencv_zoo) for removing things from photos | Apache 2.0 | downloaded when first needed |
+| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | MIT | downloaded |
+| [audio.cpp](https://github.com/0xShug0/audio.cpp) | Apache 2.0 | downloaded |
+| [Tor](https://www.torproject.org) | BSD 3-clause | downloaded |
+| [Z-Image Turbo](https://huggingface.co/unsloth/Z-Image-Turbo-GGUF), pictures | Apache 2.0 | downloaded |
+| [Wan 2.2 5B Turbo](https://huggingface.co/hum-ma/Wan2.2-TI2V-5B-Turbo-GGUF), videos | [CC BY-NC-SA 4.0](https://huggingface.co/quanhaol/Wan2.2-TI2V-5B-Turbo): **non-commercial** | downloaded |
+| [Stable Audio 3 small](https://huggingface.co/audio-cpp/audio.cpp-gguf), sounds and music | Stability AI Community License: free below 1 million US dollars yearly revenue | downloaded |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), speech | OpenRAIL-M | downloaded |
 | Gemma 4, Qwen 3, Qwen 4, Ornith and their changed versions | see each model page on Hugging Face | downloaded |
 
 The licence text of llama.cpp:
