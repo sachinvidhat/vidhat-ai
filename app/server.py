@@ -1658,6 +1658,16 @@ def sort_asks(n, ms):
     linked = [k for k in abilities.servers()]
     named_ = any(k.replace("-", " ") in q.lower().replace("-", " ") for k in linked)
     if (
+        ms[-1].get("role") == "user"
+        and W < 60
+        and re.search(
+            r"\b(go on|continue|carry on|resume|go ahead|start)\b.{0,30}\b(tasks?|project|plan|spec)\b|\b(run|start|use) (the |my )?(\S+ ){0,4}work ?flow\b|\bwork ?flow (called|named)\b.{0,40}\brun\b",
+            q,
+            re.I,
+        )
+    ):
+        return [{"ask": q, "way": "workflow", "after": []}]
+    if (
         ms[-1].get("role") != "user"
         or W < 2
         or len(q) > 12000
