@@ -20,9 +20,14 @@ def document(n, base, q, text, step, whole="", source=""):
     if re.search(r"\b(answer|reply|above|what you (said|wrote|found))\b", whole or q, re.I):
         source = ""  # the answer itself is wanted, not the file
     names = whole or q  # the user's own words: the sorted request may leave the file type out
-    word = bool(re.search(r"\bword (file|doc\w*)|\b(in|to|as) word\b|docx", names, re.I)) and not (
-        re.search(r"\bpdf\b", names, re.I) and not re.search(r"\bword\b|docx", q, re.I)
-    )
+    word = bool(
+        re.search(
+            r"\b(in|to|as) word\b|docx|\bword[ -]?(file|doc\w*|summary|report|letter|version|format|page|table|note|copy)",
+            names,
+            re.I,
+        )
+        or re.search(r"\bWord\b", names)
+    ) and not (re.search(r"\bpdf\b", names, re.I) and not re.search(r"\bword\b|docx", q, re.I))
     one = bool(re.search(r"\b(one|1|single)[ -]?(page|pager|sheet)", q, re.I))
     body = re.sub(
         r"\n*\*(I (removed|could not)|Research:|Please check|Used:).*?\*(?=\n|$)",

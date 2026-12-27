@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -27,6 +28,40 @@ def browser():
     return b
 
 
+def run_until(command, target, longest=60):
+    """Runs the hidden browser until the file is written, then ends it with everything it started. It often stays on by itself."""
+    from job_runner.process import Pen  # here, because the jobs use this module too
+
+    pen = Pen()
+    p = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        **({"creationflags": 0x08000000} if os.name == "nt" else {"start_new_session": True}),
+    )
+    try:
+        pen.add(p)
+        end, before = time.time() + longest, -1
+        while time.time() < end:
+            size = os.path.getsize(target) if os.path.exists(target) else 0
+            if size and size == before:
+                return
+            if p.poll() is not None and not size:
+                time.sleep(0.5)
+                if not os.path.exists(target):
+                    return
+            before = size
+            time.sleep(0.4)
+    finally:
+        pen.close()
+        if p.poll() is None:
+            if os.name != "nt":
+                os.killpg(p.pid, signal.SIGKILL)
+            p.kill()
+        p.wait(10)
+
+
 def render(page, target, width=794, height=1123, scale=2):
     """page: a full HTML text or the path of an .html file. target: .pdf, or .png for a picture of the given size."""
     tmp = tempfile.mkdtemp(prefix="page")
@@ -46,27 +81,31 @@ def render(page, target, width=794, height=1123, scale=2):
                 "--hide-scrollbars",
             ]
         )
-        subprocess.run(
+        if os.path.exists(target):
+            os.remove(target)
+        run_until(
             [
                 browser(),
                 "--headless=new",
                 "--disable-gpu",
                 "--no-first-run",
                 "--disable-extensions",
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--disable-sync",
+                "--disable-domain-reliability",
+                "--no-pings",
+                "--host-resolver-rules=MAP *.gvt1.com ~NOTFOUND, MAP *.google.com ~NOTFOUND, MAP *.microsoft.com ~NOTFOUND",
                 "--user-data-dir=" + os.path.join(tmp, "profile"),
                 "--virtual-time-budget=4000",
                 *(["--no-sandbox"] if os.name != "nt" else []),
                 *how,
                 "file:///" + os.path.abspath(f).replace("\\", "/"),
             ],
-            capture_output=True,
-            timeout=90,
-            creationflags=0x08000000 if os.name == "nt" else 0,
+            target,
         )
-        for _ in range(20):
-            if os.path.exists(target) and os.path.getsize(target):
-                return target
-            time.sleep(0.25)
+        if os.path.exists(target) and os.path.getsize(target):
+            return target
         raise RuntimeError("The browser made no file.")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
