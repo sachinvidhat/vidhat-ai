@@ -53,6 +53,7 @@ def just_reads(m):
     """A question about an attached picture or file: the model reads it and answers, nothing has to be made or looked up."""
     q = typed(m)
     big = table_rows(m) > 30 and FIGURES.search(q)  # a long table is counted by a program, not by eye
+    big = big or "[Cut here." in words_of(m)
     return m.get("role") == "user" and brings_file(m) and not MAKES.search(q) and not big
 
 

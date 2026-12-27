@@ -15,7 +15,7 @@ from server.activity import SEEN
 from server.gpu import rendering
 from server.hearing import Ears
 from server.long_chats import most
-from server.model_list import DEFAULT, MODELS, PAGE, choose
+from server.model_list import BACK, DEFAULT, MODELS, PAGE, choose
 from server.page_base import PageBase
 from server.paths import KEY
 from server.runner import RUN
@@ -147,6 +147,9 @@ class PageGet(PageBase):
         if p == "/models/sse":
             f = queue.Queue()
             RUN.feeds.add(f)
+            for k in [x for x in RUN.state if RUN.state[x] == "loaded" and x in BACK]:  # news it missed while away
+                f.put({"model": BACK[k], "event": "status_change", "data": {"status": "loaded"}})
+            f.put({"model": "Auto", "event": "status_change", "data": {"status": "loaded"}})
             s.send_response(200)
             s.send_header("Content-Type", "text/event-stream")
             s.send_header("Connection", "close")

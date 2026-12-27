@@ -48,6 +48,9 @@ The files have one job each. A folder is one topic.
 | `handler.py` | Puts the parts of the page server together. |
 | `hearing.py` | Speech to text. |
 | `jobs.py` | Hands work on files and data to the job runner. |
+| `chat_files.py` | Keeps attached files on the PC and knows every file of a chat: attached, made or changed. |
+| `figures.py` | Works out questions about tables with a small program instead of in the model's head. |
+| `warm.py` | Reads the chat again in the background after a job, so the next answer starts at once. |
 | `links.py` | Download links under the answers. |
 | `long_chats.py` | Keeps long chats inside the model's memory by summing up their oldest part. |
 | `messages.py` | Small helpers that read a chat message. |
@@ -124,6 +127,7 @@ The files have one job each. A folder is one topic.
 | `make_word.py` | Makes Word files. |
 | `places.py` | Finds the place of a file the user names. |
 | `read_files.py` | Text out of Word, PDF, Excel and PowerPoint files. |
+| `formulas.py` | Works out simple Excel formulas that have no stored value yet. |
 | `settings.py` | Folders and protected places. |
 | `toolbox.py` | The list of tools for the model. |
 | `yes_no.py` | The Yes/No box. |

@@ -178,5 +178,89 @@ class Leftovers(unittest.TestCase):
         self.assertFalse(alive())
 
 
+class FilesOfAChat(unittest.TestCase):
+    """Attached files and results stay known, however long the chat gets."""
+
+    def setUp(self):
+        import job_runner
+
+        self.jobs = tempfile.mkdtemp()
+        self.old, job_runner.JOBS = job_runner.JOBS, self.jobs
+        self.addCleanup(setattr, job_runner, "JOBS", self.old)
+
+    def chat(self):
+        from server import chat_files
+
+        first = chat_files.keep("sales.csv", b"Product,Units\nLamp,2\n")["path"]
+        folder = os.path.join(self.jobs, "27 Dec made")
+        os.makedirs(folder)
+        for n in ("sales.csv", "sales_backup.csv"):
+            open(os.path.join(folder, n), "w").close()
+        return first, os.path.join(folder, "sales.csv"), [
+            {"role": "user", "content": [{"type": "text", "text": "sort it"}, {"type": "text", "text": "\n\n--- Saved on this PC: " + first}]},
+            {"role": "assistant", "content": "**Files:**\n- [a](/jobs/27%20Dec%20made/sales.csv?download=1)\n- [b](/jobs/27%20Dec%20made/sales_backup.csv?download=1)"},
+            {"role": "user", "content": "What is the total?"},
+        ]
+
+    def test_newest_version_wins_and_a_backup_never_does(self):
+        from server import chat_files
+
+        first, second, ms = self.chat()
+        self.assertEqual(chat_files.newest(ms[:1]), [first])
+        self.assertEqual(chat_files.files_of(ms)[-1][0], second)
+        self.assertIn(first, chat_files.note(ms))
+
+    def test_an_attached_file_belongs_to_its_chat(self):
+        from server import chat_files
+
+        first, _, ms = self.chat()
+        chat_files.claim(ms, "chat-1")
+        with open(os.path.join(os.path.dirname(first), ".chat")) as f:
+            self.assertEqual(f.read(), "chat-1")
+
+    def test_figures_of_a_table_are_worked_out_by_a_program(self):
+        from server import figures
+
+        _, second, ms = self.chat()
+        self.assertEqual(figures.about(ms), [second])
+        for q in ("Add a column with 18% tax", "Make a chart of the total", "Hello"):
+            self.assertEqual(figures.about(ms[:-1] + [{"role": "user", "content": q}]), [], q)
+
+    def test_a_figure_the_program_did_not_print_is_noticed(self):
+        from server import figures
+
+        self.assertEqual(figures.invented("Total 755,210, chair 184,800", "total 755210.0, chair 285600.0"), [184800.0])
+        self.assertEqual(figures.invented("135,937.80 of 755,210", "135937.8 755210"), [])
+
+    def test_a_name_from_the_page_cannot_leave_the_folder(self):
+        from server import chat_files
+
+        p = chat_files.keep("..\\..\\evil.txt", b"x")["path"]
+        self.assertTrue(os.path.abspath(p).startswith(os.path.abspath(self.jobs)))
+import sys; sys.path.insert(0,'/home/claude/launcher'); import abilities as A
+open('/tmp/zz.html','w').write('<h1>Yo</h1>')
+s=A.Server('p',{**A.KNOWN['playwright'],'args':A.KNOWN['playwright']['args']+['--headless','--no-sandbox']},'/tmp')
+try: print(s.use('browser_navigate',{'url':'file:///tmp/zz.html'})[0][:300]); print(s.use('browser_snapshot',{})[0][:300])
+finally: s.close()
+
+
+class Formulas(unittest.TestCase):
+    """Excel formulas without stored values, as programs write them."""
+
+    def test_values(self):
+        try:
+            import openpyxl
+        except ImportError:
+            self.skipTest("openpyxl is installed with the jobs part")
+        from pc_tools.formulas import fill_in
+
+        book = openpyxl.Workbook()
+        sheet = book.active
+        for row in (["a", 2, 10, "=B1*C1", "=ROUND(D1*18%,2)"], ["b", 3, 5.5, "=B2*C2", "=SUM(D1:D2)"], ["=2^3^2", "=A3"]):
+            sheet.append(row)
+        self.assertEqual(fill_in(book), 1)  # the tower of powers is left alone
+        self.assertEqual([sheet["D1"].value, sheet["E1"].value, sheet["E2"].value], [20, 3.6, 36.5])
+
+
 if __name__ == "__main__":
     unittest.main()

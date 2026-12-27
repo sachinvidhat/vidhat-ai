@@ -8,11 +8,12 @@ import abilities
 import job_runner
 import pc_tools
 import websearch
+from server import chat_files
 from server.create import create
 from server.documents import document
 from server.facts import careful
 from server.jobs import do_job, hold, is_job
-from server.messages import lookup, words_of
+from server.messages import lookup, typed, words_of
 from server.patterns_question import HARD
 from server.research import research
 from server.sorting import sort_asks
@@ -85,6 +86,7 @@ def several(n, body, parts, step):
                         }
                     ],
                     step,
+                    chat=ms,
                 )
             else:
                 hold(n)
@@ -113,7 +115,8 @@ def several(n, body, parts, step):
                             else ""
                         ),
                         step,
-                        words_of(ms[-1]),
+                        typed(ms[-1]),
+                        chat_files.material(ms),
                     )
                 elif p["way"] in ("image", "video"):
                     t = create(n, q, step, p["way"], ms[:-1], need)

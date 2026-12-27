@@ -2,9 +2,11 @@
 
 import http.client
 import json
+import os
 import re
 
 import abilities
+from server import chat_files
 from server.messages import attached, typed, words_of
 from server.paths import KEY
 from server.patterns_request import ABLE, CHANGE, DRAW, FILM, MADE, MANY, NOTNEW, PAPER, SETUP, WIDE
@@ -73,6 +75,7 @@ def sort_asks(n, ms):
     ):
         return []
     talk = "\n".join(f"{m['role']}: {words_of(m)[:500]}" for m in ms[-5:-1] if m.get("role") in ("user", "assistant"))
+    brought = [os.path.basename(p) for p in chat_files.newest(ms)] if "Saved on this PC: " in words_of(ms[-1]) else []
     pics = (
         sum(p.get("type") == "image_url" for p in ms[-1]["content"]) if isinstance(ms[-1].get("content"), list) else 0
     )
@@ -128,6 +131,7 @@ def sort_asks(n, ms):
                     "role": "user",
                     "content": (f"Earlier in the chat:\n{talk}\n\n" if talk else "")
                     + (f"({pics} picture(s) attached)\n" if pics else "")
+                    + (f"(attached: {', '.join(brought)})\n" if brought else "")
                     + "THE MESSAGE:\n"
                     + q,
                 },
@@ -156,8 +160,16 @@ def sort_asks(n, ms):
             re.I,
         ):
             p["way"] = "setup"
+    shown = any(f.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp")) for f in chat_files.newest(ms))
+    drawn = MADE.search(words_of(next((m for m in reversed(ms[:-1]) if m.get("role") == "assistant"), {})))
+    if shown and not drawn:
+        for p in P:
+            if p["way"] == "image" and CHANGE.search(p["ask"]) and not DRAW.search(q):
+                p["way"] = "job"  # a change to the user's own picture, not a new one
     if all(p["way"] == "chat" for p in P):
         return [{"ask": q, "way": "chat", "after": []}]  # one written answer covers them all better
-    if len(P) > 1 and all(p["way"] == "job" for p in P) and (pics or any(p["after"] for p in P)):
+    if brought and len(P) > 1 and {p["way"] for p in P} <= {"job", "chat", "document"}:
+        return [{"ask": q, "way": "job", "after": []}]  # everything about the same attached file is one job
+    if len(P) > 1 and all(p["way"] == "job" for p in P) and (pics or brought or any(p["after"] for p in P)):
         return [{"ask": q, "way": "job", "after": []}]  # several changes to the same thing are one job
     return [{**p, "after": [k for k in p["after"] if 0 < k <= i]} for i, p in enumerate(P)]

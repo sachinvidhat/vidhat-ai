@@ -191,7 +191,7 @@ class Runner:
                             s.stop()
                             s.off = True
                 if (
-                    s.big and not s.busy and time.time() - s.used > 600
+                    s.big and not s.busy and time.time() - s.used > 1800
                 ):  # a very long chat is over: back to the quick size
                     with s.cv:
                         if not s.busy:

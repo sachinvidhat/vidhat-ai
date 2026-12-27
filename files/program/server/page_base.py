@@ -9,7 +9,7 @@ import time
 import urllib.parse
 
 import job_runner
-from server.messages import words_of
+from server.long_chats import size, toks
 from server.paths import APP, HOSTS, KEY
 from server.runner import RUN
 from server.tape import Stopped, Tape
@@ -68,10 +68,11 @@ class PageBase(http.server.SimpleHTTPRequestHandler):
                 }
             )
             return True
-        s.send_response(200)
-        s.send_header("Content-Type", "text/event-stream")
-        s.send_header("Connection", "close")
-        s.end_headers()
+        if not getattr(s, "begun", False):  # an earlier step may have opened the answer already
+            s.send_response(200)
+            s.send_header("Content-Type", "text/event-stream")
+            s.send_header("Connection", "close")
+            s.end_headers()
         s.close_connection = True
         s.begun = True
         gate = threading.Lock()
@@ -139,6 +140,8 @@ class PageBase(http.server.SimpleHTTPRequestHandler):
             secret = bool(s.headers.get("X-Incognito"))
             chat = (s.headers.get("X-Conversation-Id") or "").split("::")[0]
             for f in set(os.listdir(job_runner.JOBS)) - before if os.path.isdir(job_runner.JOBS) else ():
+                if " attached " in f:  # files attached meanwhile belong to the chat they are sent in
+                    continue
                 try:  # remember whose results these are, so they go with the chat, also after Stop
                     with open(os.path.join(job_runner.JOBS, f, SECRET if secret else OWNER), "w") as h:
                         h.write("" if secret else chat)
@@ -147,13 +150,17 @@ class PageBase(http.server.SimpleHTTPRequestHandler):
         if t is PASS:  # nothing to look up: answer in the ordinary way, in the same stream
             Tape.all.pop(tape.key, None)
             return False
+        s.answered = t or ""
         for i in range(0, len(t or ""), 60):
             out({"content": t[i : i + 60]})
         if total.get(
             "predicted_n"
         ):  # the page adds these three up as "chat memory used". The checking passes are not kept, so take them off again and leave the real size of the chat
-            real = sum(len(words_of(m)) for m in body["messages"]) / 3.6 + len(t or "") / 3.6
-            total["cache_n"] = int(max(real - total["prompt_n"] - total["predicted_n"], -total["prompt_n"]))
+            real = sum(map(size, body["messages"])) + toks(json.dumps(body.get("tools") or "")) + toks(t or "")
+            real = int(
+                real * 0.68
+            )  # size() is careful and counts too many: this is what the engine measures for ordinary text
+            total["cache_n"] = max(real, total["predicted_n"]) - total["prompt_n"] - total["predicted_n"]
         out(
             {},
             "stop",

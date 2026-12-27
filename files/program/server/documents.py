@@ -7,14 +7,18 @@ import time
 import documents
 import job_runner
 import pc_tools
+from server.chat_files import PLACE
 from server.links import download, web
 from server.patterns_proof import CITE
 from server.texts import MARK
 from server.thinking import think
 
 
-def document(n, base, q, text, step, whole=""):
+def document(n, base, q, text, step, whole="", source=""):
     """Written text as a PDF or Word file. The layout is ready-made, so this takes seconds."""
+    q = PLACE.sub("the file", q)
+    if re.search(r"\b(answer|reply|above|what you (said|wrote|found))\b", whole or q, re.I):
+        source = ""  # the answer itself is wanted, not the file
     names = whole or q  # the user's own words: the sorted request may leave the file type out
     word = bool(re.search(r"\bword (file|doc\w*)|\b(in|to|as) word\b|docx", names, re.I)) and not (
         re.search(r"\bpdf\b", names, re.I) and not re.search(r"\bword\b|docx", q, re.I)
@@ -28,6 +32,7 @@ def document(n, base, q, text, step, whole=""):
     ).strip()
     if (
         not body
+        or source
         or one
         and len(body) > 2300
         or re.search(r"summar|short|translat|hindi|formal|letter|only|without|add ", q, re.I)
@@ -44,8 +49,18 @@ def document(n, base, q, text, step, whole=""):
                 {
                     "role": "user",
                     "content": (
-                        f"TEXT TO USE. Take every fact and figure from it, add none:\n{body[:14000]}\n\n"
+                        (
+                            "EARLIER ANSWER, only if the request is about it"
+                            if source
+                            else "TEXT TO USE. Take every fact and figure from it, add none"
+                        )
+                        + f":\n{body[:14000]}\n\n"
                         if body
+                        else ""
+                    )
+                    + (
+                        f"THE FILE IT IS ABOUT. Take every fact and figure from it, add none:\n{source}\n\n"
+                        if source
                         else ""
                     )
                     + f"THE REQUEST: {q}\n\n"

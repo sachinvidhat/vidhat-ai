@@ -20,7 +20,20 @@ from job_runner.texts import GUIDE, MORE
 from job_runner.toolbox import TOOLS
 
 
-def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", steps=STEPS, minutes=MINUTES):
+def run(
+    task,
+    history,
+    media,
+    chat,
+    step,
+    say_yes=True,
+    folder=None,
+    tag="",
+    steps=STEPS,
+    minutes=MINUTES,
+    files=(),
+    about="",
+):
     """chat(messages, tools, max_tokens) gives the model's next message. step(text) shows progress. Returns the answer for the user."""
     setup()
     name = re.sub(r"[^\w ]+", "", task.split("\n")[0])[:40].strip() or "job"
@@ -48,6 +61,13 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
         p = os.path.join(folder, f"input_{i}{ext}")
         open(p, "wb").write(data)
         inputs.append(p)
+    for f in files:  # copies, so that every earlier version stays as it is
+        p = os.path.join(folder, os.path.basename(f))
+        if os.path.exists(p) or os.path.getsize(f) > 2 * 2**30:
+            inputs.append(f)
+            continue
+        shutil.copy2(f, p)
+        inputs.append(p)
     ff = shutil.which("ffmpeg")
     sysm = GUIDE.format(
         now=time.strftime("%A %d %B %Y, %H:%M"),
@@ -64,11 +84,13 @@ def run(task, history, media, chat, step, say_yes=True, folder=None, tag="", ste
         + "THE JOB:\n"
         + task
         + (
-            f"\n\nThe {len(inputs)} attached file(s) are saved in the job folder as: "
-            + ", ".join(map(os.path.basename, inputs))
+            f"\n\nThe {len(inputs)} file(s) this is about are copied into the job folder: "
+            + ", ".join(p if os.path.dirname(p) != folder else os.path.basename(p) for p in inputs)
+            + ". Use them unless the job names another file."
             if inputs
             else ""
         )
+        + (f"\n\n{about}" if about else "")
         + (f"\n\nA program that worked for a similar job before. Reuse what fits:\n{old}" if old else "")
     )
     ms = [

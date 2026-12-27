@@ -11,7 +11,7 @@ THINGS = re.compile(
     re.I,
 )
 HEAVY = re.compile(
-    r"\b(photos?|pictures?|images?|videos?|reels?|clips?|footage|colou?r|grade|retouch|excel|xlsx|csv|data|analy[sz]e|rename|duplicates?|organi[sz]e|tidy|sort|clean|merge|invoices?|bills?|bank|statement)\b",
+    r"\b(photos?|pictures?|images?|videos?|reels?|clips?|footage|colou?r|grade|retouch|duplicates?|organi[sz]e|tidy|scans?|scanned)\b",
     re.I,
 )  # the slower, more careful model
 OWNRULE = re.compile(r"^\W*(quick(ly)?|just chat)\b", re.I)  # begin with "quick" to skip all this

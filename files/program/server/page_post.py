@@ -12,6 +12,7 @@ import urllib.parse
 import abilities
 import config
 import websearch
+from server import chat_files, figures
 from server.activity import SEEN
 from server.conductor import several
 from server.deleting import folders_of, sweep, wipe
@@ -33,7 +34,8 @@ from server.runner import RUN
 from server.sorting import sort_asks
 from server.speech import Mouth
 from server.tape import Tape
-from server.texts import MARK, RULES, UNSURE
+from server.warm import warm
+from server.texts import MARK, PASS, RULES, UNSURE
 
 CLOCK = re.compile(
     r"\b(time|now|clock|hours?|minutes?|today|tonight|tomorrow|morning|evening|late|early|remind|baje|samay|abhi)\b|बजे|समय|अभी",
@@ -127,6 +129,11 @@ class PagePost(PageBase):
         NOTES.clear()
         return s.js({"deleted": gone})
 
+    def post_attach(s, raw):
+        """a file was attached to a message: it is kept on this PC, so that jobs and tools can use the real file"""
+        name = urllib.parse.unquote(s.headers.get("X-Name") or "file")
+        return s.js(chat_files.keep(name, raw, bool(s.headers.get("X-Incognito"))))
+
     def do_POST(s):
         raw = s.rfile.read(int(s.headers.get("Content-Length") or 0))
         if not s.fair():
@@ -160,6 +167,8 @@ class PagePost(PageBase):
             return s.post_restart(raw)
         if p == "/switches":
             return s.post_switches(raw)
+        if p == "/attach":
+            return s.post_attach(raw)
         if p == "/forget":
             return s.post_forget(raw)
         try:
@@ -169,6 +178,8 @@ class PagePost(PageBase):
         held = False
         note = ""
         s.begun = False
+        s.answered = None  # set when a job, a calculation or the web gave the answer
+        tools = None
         named = body.get("model") or "Auto"
         try:
             if p == "/models/load":
@@ -223,21 +234,23 @@ class PagePost(PageBase):
             auto_chosen = body.get("model") == "Auto"
             n = prepare(body)
             m0 = body.get("messages") or [{}]
-            q0 = words_of(m0[-1]) if m0[-1].get("role") == "user" else ""
-            checked = (
-                s.page() and n != PAGE.get("Fast") and isinstance(m0[-1].get("content"), str) and lookup(q0)
-            )  # these read only the latest part of the chat
             big = "big-options" in MODELS[n] and (
-                not checked
-                and sum(map(size, m0)) + toks(json.dumps(body.get("tools") or ""))
+                sum(map(size, m0)) + toks(json.dumps(body.get("tools") or ""))
                 > int(MODELS[n].get("ctx-size", 8192)) * 0.7
                 or size(m0[-1]) > int(MODELS[n].get("ctx-size", 8192)) * 0.25
             )
+            files = ""
+            if s.page() and m0[-1].get("role") in ("user", "tool"):
+                chat_files.claim(m0, (s.headers.get("X-Conversation-Id") or "").split("::")[0])
+                files = chat_files.note(
+                    m0[: max((i for i, m in enumerate(m0) if m.get("role") == "user"), default=0) + 1]
+                )
             RUN.take(n, person, big)
             held = True
             t1 = time.time()
             if p == "/v1/chat/completions":
                 ms = body.setdefault("messages", [])
+                tools = body.get("tools")
                 last = ms[-1] if ms else {}
                 q = words_of(last) if last.get("role") == "user" else ""
                 if (
@@ -278,6 +291,13 @@ class PagePost(PageBase):
                     )
                     q = typed(last) if last.get("role") == "user" else ""
                     reads = just_reads(last)
+                    if n != PAGE.get("Fast") and last.get("role") == "user" and figures.about(ms):
+                        if s.say(
+                            body,
+                            "Auto" if named == "Smart" else named,
+                            lambda step: figures.work_out(n, ms, step) or PASS,
+                        ):
+                            return
                     if reads:
                         body.pop("tools", None)  # the file is in the message; there is nothing to open or search
                     if websearch.off() and body.get("tools"):  # nothing on the web can be reached, so do not offer it
@@ -381,6 +401,12 @@ class PagePost(PageBase):
                         and not here
                     ):
                         note = UNSURE
+                    if files:  # which files belong to this chat, also when their messages were summed up long ago
+                        k = max((i for i, m in enumerate(ms) if m.get("role") == "user"), default=None)
+                        if k is not None:
+                            c = ms[k].get("content") or ""
+                            c = [{"type": "text", "text": c}] if isinstance(c, str) else list(c)
+                            ms[k] = {**ms[k], "content": c + [{"type": "text", "text": f"\n\n[{files}]"}]}
                 shorten(n, body)
             s.forward("POST", s.path, json.dumps(body).encode(), note)
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
@@ -405,3 +431,5 @@ class PagePost(PageBase):
                     except OSError:
                         pass
                 RUN.release()
+                if s.answered and s.page() and n == PAGE.get("Smart"):
+                    warm(n, big, body["messages"], s.answered, tools)

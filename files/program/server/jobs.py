@@ -9,6 +9,7 @@ import abilities
 import config
 import job_runner
 import pc_tools
+from server import chat_files
 from server.gpu import rendering
 from server.links import download, inside, web
 from server.messages import typed, words_of
@@ -84,8 +85,10 @@ def is_job(n, ms):
     return bool(re.search(r"\bJOB\b", t))
 
 
-def do_job(n, ms, step, heavy=False, **how):
+def do_job(n, ms, step, heavy=False, chat=None, **how):
+    """chat is the whole conversation, when ms is only a part of it: its files belong to the job."""
     media = []
+    files = chat_files.newest(chat or ms)
     at = max(
         (
             i
@@ -96,7 +99,7 @@ def do_job(n, ms, step, heavy=False, **how):
         ),
         default=None,
     )
-    if at is not None:
+    if at is not None and not files:
         for p in ms[at]["content"]:
             u = (p.get("image_url") or {}).get("url") or ""
             k = re.match(r"data:image/([\w+]+);base64,(.+)", u, re.S)
@@ -129,7 +132,12 @@ def do_job(n, ms, step, heavy=False, **how):
             JOBBER
             and JOBBER != n
             and time.time() > getattr(RUN, "no_jobs_model", 0)
-            and (heavy or media or HEAVY.search(words_of(ms[-1])[:1500]))
+            and (
+                heavy
+                or media
+                or any(re.search(r"\.(png|jpe?g|webp|bmp|gif)$", f, re.I) for f in files)
+                or HEAVY.search(words_of(ms[-1])[:1500])
+            )
         ):
             step("Loading the model for jobs, about a minute")
             RUN.release()
@@ -149,7 +157,24 @@ def do_job(n, ms, step, heavy=False, **how):
                     raise
         return chatter(n)
 
-    msg, files, folder, good = job_runner.run(words_of(ms[-1]), talk, media, ready, step, **how)
+    if chat and len(ms) < 3:
+        talk = "\n".join(
+            f"{m['role']}: {typed(m)[:1200]}" for m in chat[-7:-1] if m.get("role") in ("user", "assistant")
+        )
+    msg, files, folder, good = job_runner.run(
+        typed(ms[-1]) if files else words_of(ms[-1]),
+        talk,
+        media,
+        ready,
+        step,
+        files=files,
+        about=chat_files.note(chat or ms),
+        **how,
+    )
+    strong = heavy or n == JOBBER
+    if msg.startswith("**Not finished") and not strong and JOBBER and JOBBER != n and "folder" not in how:
+        step("That did not work out. Once more with the stronger model")
+        return do_job(n, ms, step, True, chat, **how)
     show = "\n\n".join(
         f"![{os.path.basename(f)}]({web(f)})"
         for f in files

@@ -322,6 +322,58 @@ index 0000000..b794c12
 +		>Started {clock(from)}{isRunning ? ` · ${took(now.current - from)} so far` : ''}</time
 +	>
 +{/if}
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreen.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreen.svelte
+index 33d63f3..2df0996 100644
+--- a/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreen.svelte
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreen.svelte
+@@ -443,7 +443,7 @@
+ 			bind:uploadedFiles={fileUpload.uploadedFiles}
+ 			class="pointer-events-auto conversation-chat-form"
+ 			disabled={hasPropsError || chatStore.isEditing()}
+-			isAttaching={fileUpload.isReadingMention}
++			isAttaching={fileUpload.isReadingFiles}
+ 			isLoading={isCurrentConversationLoading}
+ 			onFileMention={fileUpload.handleFileMention}
+ 			onFileRemove={fileUpload.handleFileRemove}
+diff --git a/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreenForm.svelte b/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreenForm.svelte
+index 6db5254..94dcc16 100644
+--- a/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreenForm.svelte
++++ b/ui/apps/chat/src/lib/components/app/chat/ChatScreen/ChatScreenForm.svelte
+@@ -121,18 +121,33 @@
+ 		onFileUpload?.(files);
+ 	}
+ 
++	let sendWhenReady = false;
++
++	$effect(() => {
++		if (hasLoadingAttachments || !untrack(() => sendWhenReady)) return;
++
++		sendWhenReady = false;
++		void tick().then(handleSubmit);
++	});
++
+ 	async function handleSubmit() {
+ 		if (isSystemMode) return handleSystemSubmit();
+ 
+ 		if (
+ 			(!message.trim() && uploadedFiles.length === 0 && attachments.length === 0) ||
+ 			disabled ||
+-			hasLoadingAttachments ||
+ 			// typing is fine while the server connects, sending waits for it
+ 			serverStore.isConnecting
+ 		)
+ 			return;
+ 
++		// Enter was pressed before the file was ready: the message goes by itself as soon as it is
++		if (hasLoadingAttachments) {
++			sendWhenReady = true;
++
++			return;
++		}
++
+ 		if (!chatFormRef?.checkModelSelected()) return;
+ 
+ 		// the message goes: a phone confirms it by feel. Before any await, so it still runs inside
 diff --git a/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte b/ui/apps/chat/src/lib/components/app/misc/BrandLogo.svelte
 new file mode 100644
 index 0000000..f846746
@@ -591,6 +643,44 @@ index 48c457e..3ae08b1 100644
 -	}
 -];
 +export const RECOMMENDED_MCP_SERVERS: RecommendedMCPServer[] = [];
+diff --git a/ui/apps/chat/src/lib/hooks/use-chat-screen-file-upload.svelte.ts b/ui/apps/chat/src/lib/hooks/use-chat-screen-file-upload.svelte.ts
+index 42a05ac..78bec3d 100644
+--- a/ui/apps/chat/src/lib/hooks/use-chat-screen-file-upload.svelte.ts
++++ b/ui/apps/chat/src/lib/hooks/use-chat-screen-file-upload.svelte.ts
+@@ -55,7 +55,20 @@ export function useChatScreenFileUpload(options: UseChatScreenFileUploadOptions)
+ 	const isMentioned = (path: string) =>
+ 		messageText.includes(FILE_URI_PREFIX + encodeFileLinkPath(path) + MARKDOWN_LINK_TARGET_END);
+ 
++	// files still being opened: a PDF takes a few seconds the first time
++	let opening = $state(0);
++
+ 	async function processFiles(files: File[], mentionPath?: string) {
++		opening += 1;
++
++		try {
++			await openFiles(files, mentionPath);
++		} finally {
++			opening -= 1;
++		}
++	}
++
++	async function openFiles(files: File[], mentionPath?: string) {
+ 		const generallySupported: File[] = [];
+ 		const generallyUnsupported: File[] = [];
+ 
+@@ -161,9 +174,9 @@ export function useChatScreenFileUpload(options: UseChatScreenFileUploadOptions)
+ 		handleFileMention,
+ 		handleFileRemove,
+ 		handleFileUpload,
+-		/** A mentioned file is still being read: the message waits for it before it is sent. */
+-		get isReadingMention() {
+-			return readingPaths.size > 0;
++		/** A file is still being read: the message waits for it before it is sent. */
++		get isReadingFiles() {
++			return opening > 0 || readingPaths.size > 0;
+ 		},
+ 		get showFileErrorDialog() {
+ 			return showFileErrorDialog;
 diff --git a/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts b/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts
 index ef804df..07010cb 100644
 --- a/ui/apps/chat/src/lib/hooks/use-drop-import.svelte.ts
@@ -640,6 +730,26 @@ index f1109de..206ab22 100644
  
  		return options.some((option) => option.model === currentModel);
  	});
+diff --git a/ui/apps/chat/src/lib/services/chat.service.ts b/ui/apps/chat/src/lib/services/chat.service.ts
+index 80a8363..e8fc255 100644
+--- a/ui/apps/chat/src/lib/services/chat.service.ts
++++ b/ui/apps/chat/src/lib/services/chat.service.ts
+@@ -359,6 +359,15 @@ export class ChatService {
+ 			});
+ 		}
+ 
++		for (const extra of message.extra) {
++			if ('path' in extra && extra.path) {
++				contentParts.push({
++					text: `\n\n--- Saved on this PC: ${extra.path}`,
++					type: ContentPartType.TEXT
++				});
++			}
++		}
++
+ 		const result: ApiChatMessageData = {
+ 			content: contentParts,
+ 			role: message.role as MessageRole
 diff --git a/ui/apps/chat/src/lib/services/database.service.ts b/ui/apps/chat/src/lib/services/database.service.ts
 index 17bb66f..2ec577f 100644
 --- a/ui/apps/chat/src/lib/services/database.service.ts
@@ -691,10 +801,26 @@ index 17bb66f..2ec577f 100644
  			'rw',
  			[db[IDXDB_TABLES.conversations], db[IDXDB_TABLES.messages]],
 diff --git a/ui/apps/chat/src/lib/stores/chat/index.svelte.ts b/ui/apps/chat/src/lib/stores/chat/index.svelte.ts
-index d98b481..d7c3fa2 100644
+index d98b481..d3e9e88 100644
 --- a/ui/apps/chat/src/lib/stores/chat/index.svelte.ts
 +++ b/ui/apps/chat/src/lib/stores/chat/index.svelte.ts
-@@ -1163,8 +1163,15 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
+@@ -1010,13 +1010,11 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
+ 			effectiveModel = modelOverride || modelsStore.selectedModelName || conversationModel;
+ 		}
+ 
+-		// a router serves the props the request options read once the model is loaded, so the
+-		// request waits for the load, and a stop during the wait aborts it
++		// the server of this PC loads the model itself when the message arrives; waiting here for its
++		// "loaded" signal could wait forever when the server was restarted meanwhile
+ 		const abortController = this.getOrCreateAbortController(assistantMessage.convId);
+ 
+ 		if (serverStore.isRouterMode && effectiveModel) {
+-			await modelsStore.status.ensureLoaded(effectiveModel);
+-
+ 			if (abortController.signal.aborted) return;
+ 
+ 			if (!modelsStore.props.getModelProps(effectiveModel))
+@@ -1163,8 +1161,15 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
  				timings: ChatMessageTimings | undefined,
  				toolCalls: import('#lib/types/api.js').ApiChatCompletionToolCall[] | undefined
  			) => {
@@ -710,7 +836,7 @@ index d98b481..d7c3fa2 100644
  					reasoningContent: reasoningContent || undefined,
  					timings,
  					toolCalls: toolCalls ? JSON.stringify(toolCalls) : ''
-@@ -1176,6 +1183,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
+@@ -1176,6 +1181,7 @@ class ChatStore implements ChatStreamHost, ChatFlowsHost {
  				const idx = conversationsStore.findMessageIndex(currentMessageId);
  				const uiUpdate: Partial<DatabaseMessage> = {
  					content,
@@ -718,6 +844,45 @@ index d98b481..d7c3fa2 100644
  					reasoningContent: reasoningContent || undefined,
  					toolCalls: toolCalls ? JSON.stringify(toolCalls) : ''
  				};
+diff --git a/ui/apps/chat/src/lib/stores/chat/streams.svelte.ts b/ui/apps/chat/src/lib/stores/chat/streams.svelte.ts
+index 96dfa63..a3450f9 100644
+--- a/ui/apps/chat/src/lib/stores/chat/streams.svelte.ts
++++ b/ui/apps/chat/src/lib/stores/chat/streams.svelte.ts
+@@ -47,6 +47,7 @@ export interface ChatStreamHost {
+ 		model?: string | null
+ 	): void;
+ 	clearChatStreaming(convId: string, messageId?: string): void;
++	flushPendingMessage(convId: string): Promise<void>;
+ }
+ 
+ export class ChatStreamManager {
+@@ -398,21 +399,26 @@ export class ChatStreamManager {
+ 					const streamedR = streamedReasoningContent || reasoningContent || '';
+ 					const content = isAppendMode ? existingContent + streamed : streamed;
+ 					const reasoning = isAppendMode ? existingReasoning + streamedR : streamedR;
++					const finishedAt = Date.now();
+ 
+ 					// the DB write is the source of truth, mirror to the active store only when
+ 					// the conv is currently displayed
+ 					await DatabaseService.updateMessage(targetMessageId, {
+ 						content,
++						finishedAt,
+ 						reasoningContent: reasoning || undefined,
+ 						timings,
+ 						toolCalls: toolCalls || ''
+ 					});
+ 					writeActive({
+ 						content,
++						finishedAt,
+ 						reasoningContent: reasoning || undefined,
+ 						timings
+ 					});
+ 					cleanup();
++					// a message written meanwhile waits in the queue: it is its turn now
++					void this.host.flushPendingMessage(convId);
+ 				},
+ 				(err: Error) => {
+ 					console.error('attachServerStream pipe error:', err);
 diff --git a/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts b/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
 index 52207f3..0e20aab 100644
 --- a/ui/apps/chat/src/lib/stores/conversations/index.svelte.ts
@@ -792,10 +957,55 @@ index 6f028a6..91afe39 100644
  		return saved === 'true';
  	}
 diff --git a/ui/apps/chat/src/lib/types/database.d.ts b/ui/apps/chat/src/lib/types/database.d.ts
-index 9d25e96..baba946 100644
+index 9d25e96..60bdc85 100644
 --- a/ui/apps/chat/src/lib/types/database.d.ts
 +++ b/ui/apps/chat/src/lib/types/database.d.ts
-@@ -128,6 +128,8 @@ export interface DatabaseMessage {
+@@ -37,6 +37,8 @@ export interface DatabaseConversation {
+ 
+ export interface DatabaseMessageExtraAudioFile {
+ 	type: AttachmentType.AUDIO;
++	/** Where the file itself is kept on this PC. */
++	path?: string;
+ 	name: string;
+ 	size?: number;
+ 	base64Data: string;
+@@ -52,6 +54,8 @@ export interface DatabaseMessageExtraAudioFile {
+ 
+ export interface DatabaseMessageExtraVideoFile {
+ 	type: AttachmentType.VIDEO;
++	/** Where the file itself is kept on this PC. */
++	path?: string;
+ 	name: string;
+ 	size?: number;
+ 	base64Data: string;
+@@ -60,6 +64,8 @@ export interface DatabaseMessageExtraVideoFile {
+ 
+ export interface DatabaseMessageExtraImageFile {
+ 	type: AttachmentType.IMAGE;
++	/** Where the file itself is kept on this PC. */
++	path?: string;
+ 	name: string;
+ 	size?: number;
+ 	base64Url: string;
+@@ -78,6 +84,8 @@ export interface DatabaseMessageExtraLegacyContext {
+ 
+ export interface DatabaseMessageExtraPdfFile {
+ 	type: AttachmentType.PDF;
++	/** Where the file itself is kept on this PC. */
++	path?: string;
+ 	base64Data: string;
+ 	name: string;
+ 	size?: number;
+@@ -88,6 +96,8 @@ export interface DatabaseMessageExtraPdfFile {
+ 
+ export interface DatabaseMessageExtraTextFile {
+ 	type: AttachmentType.TEXT;
++	/** Where the file itself is kept on this PC. */
++	path?: string;
+ 	name: string;
+ 	size?: number;
+ 	content: string;
+@@ -128,6 +138,8 @@ export interface DatabaseMessage {
  	convId: string;
  	type: ChatMessageType;
  	timestamp: number;
@@ -804,6 +1014,162 @@ index 9d25e96..baba946 100644
  	role: ChatRole;
  	content: string;
  	parent: string | null;
+diff --git a/ui/apps/chat/src/lib/utils/convert-files-to-extra.ts b/ui/apps/chat/src/lib/utils/convert-files-to-extra.ts
+index a6addd2..7f9fe86 100644
+--- a/ui/apps/chat/src/lib/utils/convert-files-to-extra.ts
++++ b/ui/apps/chat/src/lib/utils/convert-files-to-extra.ts
+@@ -1,6 +1,7 @@
+ import { imageBase64UrlToPngDataUrl, isSvgMimeType, isWebpMimeType } from './image-to-png';
+ import { clampPdfDpi } from './pdf-dpi';
+ import { convertPdfToImage, convertPdfToText } from './pdf-processing';
++import { saveOnPc, shortened } from './save-on-pc';
+ import { isLikelyTextFile, readFileAsText } from './text-files';
+ import { AttachmentType, FileTypeCategory, SpecialFileType } from '#lib/enums/index.ts';
+ import { modelsStore } from '#lib/stores/models/index.svelte.ts';
+@@ -54,6 +55,9 @@ export async function parseFilesToMessageExtras(
+ 			continue;
+ 		}
+ 
++		const saved = file.voice ? null : await saveOnPc(file.file, file.name);
++		const place = saved ? { path: saved.path } : {};
++
+ 		if (getFileTypeCategory(file.type) === FileTypeCategory.IMAGE) {
+ 			if (file.preview) {
+ 				let base64Url = file.preview;
+@@ -73,6 +77,7 @@ export async function parseFilesToMessageExtras(
+ 				}
+ 
+ 				extras.push({
++					...place,
+ 					base64Url,
+ 					name: file.name,
+ 					size: file.size,
+@@ -87,6 +92,7 @@ export async function parseFilesToMessageExtras(
+ 				const transcript = file.voice ? voiceTranscriptsStore.transcriptOf(file.name) : undefined;
+ 
+ 				extras.push({
++					...place,
+ 					base64Data: base64Data,
+ 					mimeType: file.type,
+ 					name: file.name,
+@@ -108,6 +114,7 @@ export async function parseFilesToMessageExtras(
+ 				const base64Data = await readFileAsBase64(file.file);
+ 
+ 				extras.push({
++					...place,
+ 					base64Data: base64Data,
+ 					mimeType: file.type,
+ 					name: file.name,
+@@ -145,6 +152,7 @@ export async function parseFilesToMessageExtras(
+ 						);
+ 
+ 						extras.push({
++							...place,
+ 							base64Data: base64Data,
+ 							content,
+ 							images: images,
+@@ -163,6 +171,7 @@ export async function parseFilesToMessageExtras(
+ 						const content = await convertPdfToText(file.file);
+ 
+ 						extras.push({
++							...place,
+ 							base64Data: base64Data,
+ 							content: content,
+ 							name: file.name,
+@@ -181,6 +190,7 @@ export async function parseFilesToMessageExtras(
+ 					});
+ 
+ 					extras.push({
++						...place,
+ 						base64Data: base64Data,
+ 						content: content,
+ 						name: file.name,
+@@ -196,13 +206,29 @@ export async function parseFilesToMessageExtras(
+ 			try {
+ 				const content = await readFileAsText(file.file);
+ 
+-				// Check if file is empty
+-				if (content.trim() === '') {
++				if (saved?.text) {
++					extras.push({
++						...place,
++						content: saved.text,
++						name: file.name,
++						size: file.size,
++						type: AttachmentType.TEXT
++					});
++				} else if (content.trim() === '') {
+ 					console.warn(`File ${file.name} is empty and will be skipped`);
+ 					emptyFiles.push(file.name);
+ 				} else if (isLikelyTextFile(content)) {
+ 					extras.push({
+-						content: content,
++						...place,
++						content: shortened(content, saved),
++						name: file.name,
++						size: file.size,
++						type: AttachmentType.TEXT
++					});
++				} else if (saved) {
++					extras.push({
++						...place,
++						content: '(Not a text file. Open it on this PC with a program.)',
+ 						name: file.name,
+ 						size: file.size,
+ 						type: AttachmentType.TEXT
+diff --git a/ui/apps/chat/src/lib/utils/file-type.ts b/ui/apps/chat/src/lib/utils/file-type.ts
+index 55bf5b8..d5fb723 100644
+--- a/ui/apps/chat/src/lib/utils/file-type.ts
++++ b/ui/apps/chat/src/lib/utils/file-type.ts
+@@ -240,6 +240,9 @@ export function getAttachableMimeTypeByExtension(filename: string): string | nul
+ }
+ 
+ export function isFileTypeSupported(filename: string, mimeType?: string): boolean {
++	// the server of this PC keeps every file and reads what the browser cannot
++	if (filename) return true;
++
+ 	// Images are detected and handled separately for vision models
+ 	if (mimeType) {
+ 		const category = getFileTypeCategory(mimeType);
+diff --git a/ui/apps/chat/src/lib/utils/save-on-pc.ts b/ui/apps/chat/src/lib/utils/save-on-pc.ts
+new file mode 100644
+index 0000000..47837c2
+--- /dev/null
++++ b/ui/apps/chat/src/lib/utils/save-on-pc.ts
+@@ -0,0 +1,33 @@
++/** An attached file on this PC, so that jobs and tools work with the real file and not only with its text. */
++export interface SavedFile {
++	/** Where it is. */
++	path: string;
++	/** Its text, for kinds the browser cannot read: Excel, Word, PowerPoint, zip. */
++	text?: string;
++}
++
++const LONGEST = 40000;
++
++/** Hands the file to the server of this PC, which keeps it with the results of the chat. */
++export async function saveOnPc(file: File | undefined, name: string): Promise<SavedFile | null> {
++	if (!file) return null;
++
++	try {
++		const answer = await fetch('/attach', {
++			body: file,
++			headers: { 'Content-Type': 'application/octet-stream', 'X-Name': encodeURIComponent(name) },
++			method: 'POST'
++		});
++
++		return answer.ok ? ((await answer.json()) as SavedFile) : null;
++	} catch {
++		return null;
++	}
++}
++
++/** A very long text would fill the memory of the chat: the beginning is enough, the file is there for the rest. */
++export function shortened(text: string, saved: SavedFile | null): string {
++	if (!saved || text.length <= LONGEST) return text;
++
++	return `${text.slice(0, LONGEST)}\n[Cut here. The whole file has ${text.length} characters: open it on this PC for the rest.]`;
++}
 diff --git a/ui/apps/chat/src/lib/utils/voice-mode.ts b/ui/apps/chat/src/lib/utils/voice-mode.ts
 index 1625080..f5f12f2 100644
 --- a/ui/apps/chat/src/lib/utils/voice-mode.ts
@@ -864,3 +1230,23 @@ index d67678d..eb3767a 100644
  	const sidebarReveal = useSidebarReveal();
  
  	useAppOpen();
+diff --git a/ui/apps/chat/tests/client/chat-mention-attachments.svelte.test.ts b/ui/apps/chat/tests/client/chat-mention-attachments.svelte.test.ts
+index 4a2648d..0b28669 100644
+--- a/ui/apps/chat/tests/client/chat-mention-attachments.svelte.test.ts
++++ b/ui/apps/chat/tests/client/chat-mention-attachments.svelte.test.ts
+@@ -43,13 +43,13 @@ it('attaches a file mentioned twice during its read once', async () => {
+ 	const second = upload.handleFileMention(SHOT);
+ 
+ 	// sending waits for the file while it is read
+-	expect(upload.isReadingMention).toBe(true);
++	expect(upload.isReadingFiles).toBe(true);
+ 
+ 	finish(new File([new Uint8Array([1, 2, 3])], 'shot.png', { type: 'image/png' }));
+ 	await Promise.all([first, second]);
+ 
+ 	expect(read).toHaveBeenCalledTimes(1);
+-	expect(upload.isReadingMention).toBe(false);
++	expect(upload.isReadingFiles).toBe(false);
+ 	await expect.poll(() => upload.uploadedFiles.length).toBe(1);
+ 	cleanup();
+ });
