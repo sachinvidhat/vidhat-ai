@@ -1,7 +1,7 @@
 """Does a job from start to end: looks, writes its own program, runs it, looks at the result, corrects it. There is no special tool per kind of job.
 Every job gets its own folder in 'AI files\\Jobs' with the inputs, the programs it wrote and the results."""
 
-import base64, glob, io, json, os, re, shutil, subprocess, sys, time
+import glob, json, os, re, shutil, subprocess, sys, tempfile, time
 import abilities, config, documents, pc_tools, websearch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +45,7 @@ Rules:
 - Data: read it as text first, count the rows, list the odd values and rows that are exactly the same, and tell the user about those. Afterwards prove that nothing was lost: rows in, rows removed and why, totals that agree.
 - Video: read size, frame rate, length and sound of every part first; bring all parts to the same form before joining; then check length, sound and frames of the result.
 - Documents: write the text as Markdown or HTML, never draw it line by line. from helpers import document, page: document(markdown_text, "plan.pdf", one_page=True) gives a clean A4 PDF; page(html_text, "poster.png", 1080, 1350) or page(html_text, "x.pdf") prints any HTML, best for posters, cards, certificates, invoices. Text you were given is saved as given.md: read it in the program, do not type it again. look() also shows PDF pages.
+- Web pages you make: open them in a connected browser tool as file:///full/path, or take a picture with page("index.html", "shot.png", 1280, 800). Never start a web server or any program that does not end by itself.
 - Coordinates: look() tells you the real size. A position you estimate from the shown picture must be scaled to the real size."""
 MORE = """
 - Skills are proven instructions for one kind of job. If one fits, call open_skill first and follow it. Skills here: {skills}.
@@ -224,26 +225,25 @@ def sh(args, folder, stdin=None, wait=600, pen=None):
         "PYTHONPATH": os.pathsep.join((EXTRA, HERE + os.sep + "job packages")),
         "MPLBACKEND": "Agg",
     }
-    p = subprocess.Popen(
-        args,
-        cwd=folder,
-        env=env,
-        stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        creationflags=0x08004000 if os.name == "nt" else 0,
-    )  # no window, low priority
-    if pen:
-        pen.add(p)
-    try:
-        o, e = p.communicate(stdin, timeout=wait)
-    except subprocess.TimeoutExpired:
-        p.kill()
-        return None, "", f"Stopped after {wait // 60} minutes. Work on less at once or use a faster way."
-    return p.returncode, o, e
+    with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:  # files, not pipes: a program left in the background would hold a pipe open and block the job
+        p = subprocess.Popen(
+            args,
+            cwd=folder,
+            env=env,
+            stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+            stdout=fo,
+            stderr=fe,
+            creationflags=0x08004000 if os.name == "nt" else 0,
+        )  # no window, low priority
+        if pen:
+            pen.add(p)
+        try:
+            p.communicate(stdin.encode() if stdin is not None else None, timeout=wait)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            return None, "", f"Stopped after {wait // 60} minutes. Work on less at once or use a faster way."
+        text = lambda f: (f.seek(0), f.read().decode("utf-8", "replace").replace("\r\n", "\n"))[1]
+        return p.returncode, text(fo), text(fe)
 
 
 def brief(x):

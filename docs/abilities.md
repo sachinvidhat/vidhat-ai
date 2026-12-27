@@ -22,7 +22,7 @@ MCP servers are programs that give the assistant new tools. The file `AI files\M
 ```json
 {
   "mcpServers": {
-    "playwright": { "command": "npx", "args": ["-y", "@playwright/mcp@latest"] },
+    "playwright": { "command": "npx", "args": ["-y", "@playwright/mcp@latest", "--allow-unrestricted-file-access"] },
     "example": { "url": "https://example.com/mcp", "headers": { "Authorization": "Bearer KEY" } }
   }
 }

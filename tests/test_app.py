@@ -94,7 +94,7 @@ class Leftovers(unittest.TestCase):
         import job_runner
 
         pen, folder = job_runner.Pen(), tempfile.mkdtemp()
-        code = "import subprocess,sys;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(300)'],stdout=-3,stderr=-3,stdin=-3);print(p.pid)"
+        code = "import subprocess,sys;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(300)']);print(p.pid)"
         _, out, _ = job_runner.sh([sys.executable, "-c", code], folder, pen=pen)
         alive = lambda: out.strip() in subprocess.run(["tasklist", "/fi", f"PID eq {out.strip()}"], capture_output=True, text=True).stdout
         self.assertTrue(alive())

@@ -16,7 +16,7 @@ KINDS = ("skills", "mcp", "workflows", "memory")
 KNOWN = {
     "playwright": {
         "command": "npx",
-        "args": ["-y", "@playwright/mcp@latest"],
+        "args": ["-y", "@playwright/mcp@latest", "--allow-unrestricted-file-access"],
         "about": "opens websites in a browser: click, type, fill in forms, read, take screenshots",
     },
     "context7": {
