@@ -2950,7 +2950,7 @@ if __name__ == "__main__":
             print(e, flush=True)
 
     threading.Thread(target=first, daemon=True).start()
-    print("Your AI is on. Chat: http://127.0.0.1:8090\nKeep this window open. Close it to turn the AI off.", flush=True)
+    print("The AI is on: http://127.0.0.1:8090", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

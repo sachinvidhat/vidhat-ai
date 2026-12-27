@@ -29,7 +29,7 @@ AMD and Intel cards with their own memory are used through Vulkan. Without a gra
 1. [Download this project](../../archive/refs/heads/main.zip) and unpack it, or clone it.
 2. Double-click **install.bat**.
 3. Check the plan it shows and press Enter.
-4. Double-click **start.bat**. The chat opens at `http://127.0.0.1:8090`.
+4. Double-click **start.bat**. The chat opens at `http://127.0.0.1:8090`. **stop.bat** turns it off.
 
 The setup looks at your graphics card, memory and disk, picks the models that fit, downloads them and checks every file. Everything stays inside this folder: to remove it, run **stop.bat** and delete the folder.
 

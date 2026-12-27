@@ -1,6 +1,6 @@
 """Settings of this installation: settings.json next to this file. Anything missing there uses the value below."""
 
-import json, os
+import json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULTS = {
@@ -25,3 +25,16 @@ except ValueError as e:
 
 def get(name):
     return _values.get(name, DEFAULTS.get(name))
+
+
+if os.name == "nt":  # the server has no window of its own, so nothing it starts may open one
+    _start = subprocess.Popen.__init__
+
+    def _quiet(self, *a, creationflags=0, **k):
+        _start(self, *a, creationflags=creationflags | 0x08000000, **k)
+
+    subprocess.Popen.__init__ = _quiet
+if sys.stdout is None:
+    sys.stdout = sys.stderr = open(
+        os.path.join(HERE, "server.log"), "w", encoding="utf-8", buffering=1
+    )  # started without a window

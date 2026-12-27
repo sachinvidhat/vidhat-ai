@@ -4,7 +4,7 @@
 
 1. Put the folder where it may stay, on a drive with enough space. A path without special characters is best.
 2. Run `install.bat`. It needs no administrator rights.
-3. Run `start.bat`. The first start takes up to a minute.
+3. Run `start.bat`. The first start takes up to a minute. It runs in the background without a window; `stop.bat` turns it off.
 
 `install.bat` can be closed and run again at any time. Finished files are kept and a broken download continues.
 
@@ -42,7 +42,7 @@ Run `stop.bat`, then delete the folder.
 
 | Problem | What to do |
 |---|---|
-| "Vidhat AI did not start" | Open a terminal in the folder and run `python\Scripts\python.exe app\server.py` to see the reason. |
+| "Vidhat AI did not start" | The reason is in `app\server.log`. |
 | The model does not load | See `app\engine.log`. Usually memory is short: close large programs, or run `install.bat --small`. |
 | Answers are slow | Check that other programs do not use the graphics card or the processor heavily. The speed is shown under every answer. |
 | "The web search did not answer" | The free search services limit how often they answer. Wait 15 minutes, or add a key (see [Settings](settings.md)). |

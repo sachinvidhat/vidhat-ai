@@ -3,7 +3,7 @@ name: Full installation
 on:
   workflow_dispatch:
   push:
-    paths: ["install.bat", "requirements.txt", "app/setup.py", "app/models.json", "app/documents.py", ".github/workflows/install-test.yml"]
+    paths: ["*.bat", "requirements.txt", "app/setup.py", "app/models.json", "app/documents.py", "app/config.py", "app/server.py", ".github/workflows/install-test.yml"]
 jobs:
   install:
     runs-on: windows-latest
@@ -16,7 +16,7 @@ jobs:
       - name: Start and ask
         shell: pwsh
         run: |
-          Start-Process -FilePath python\Scripts\python.exe -ArgumentList "server.py" -WorkingDirectory app -RedirectStandardOutput server.log -RedirectStandardError server.err
+          cmd /c start.bat
           foreach ($i in 1..60) { try { if ((Invoke-RestMethod http://127.0.0.1:8090/health).status -eq "ok") { break } } catch {}; Start-Sleep 2 }
           $body = @{ model = "Auto"; messages = @(@{ role = "user"; content = "What is 17 times 6? Reply with the number only." }) } | ConvertTo-Json -Depth 5
           $r = Invoke-RestMethod http://127.0.0.1:8090/v1/chat/completions -Method Post -ContentType application/json -Body $body -TimeoutSec 1200
@@ -25,7 +25,13 @@ jobs:
       - name: Make a PDF
         shell: cmd
         run: python\Scripts\python.exe -c "import sys; sys.path.insert(0, 'app'); import documents; documents.document('# Test' + chr(10)*2 + 'Works.', 'test.pdf'); print(open('test.pdf', 'rb').read(5))"
+      - name: Stop
+        shell: pwsh
+        run: |
+          cmd /c stop.bat
+          Start-Sleep 2
+          if (Get-Process llama-server -ErrorAction SilentlyContinue) { exit 1 }
       - name: Logs
         if: always()
         shell: pwsh
-        run: Get-Content server.log, server.err, app\models.ini -ErrorAction SilentlyContinue
+        run: Get-Content app\server.log, app\models.ini -ErrorAction SilentlyContinue
