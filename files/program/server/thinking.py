@@ -157,7 +157,17 @@ def chatter(n):
 def form(n, ms, props, tokens=900, temp=0.3):
     """An answer in fixed fields. The page sees its tokens and speed like those of any answer."""
     fields = {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
-    return json.loads(think(n, ms, tokens, temp=temp, schema=fields))
+    for warmer in (0, 0.3, 0.6):  # now and then a model repeats itself until it is cut off: ask again
+        try:
+            return json.loads(think(n, ms, tokens, temp=temp + warmer, schema=fields))
+        except ValueError:
+            print("a form came back unfinished", flush=True)
+    raise RuntimeError("The model did not finish its plan. Please send the message again.")
+
+
+def text(longest):
+    """A text field that cannot run on without end."""
+    return {"type": "string", "maxLength": longest}
 
 
 def used_tokens():

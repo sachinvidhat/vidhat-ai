@@ -60,7 +60,7 @@ video.xvid{display:block;max-width:min(100%,640px);max-height:70vh;border-radius
 
   // 3. Videos made here play in the chat
   const films = () => document.querySelectorAll('.markdown-content a[href*="/jobs/"]').forEach((a) => {
-    if (!/\.(mp4|webm)$/i.test(a.pathname) || a.dataset.film) return; a.dataset.film = 1;
+    if (!/\.(mp4|webm)$/i.test(a.pathname) || a.search || a.dataset.film) return; a.dataset.film = 1;
     const v = el('video'); v.className = 'xvid'; v.controls = true; v.loop = true; v.preload = 'metadata'; v.src = a.getAttribute('href'); a.after(v);
   });
   setInterval(films, 700);

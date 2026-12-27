@@ -21,7 +21,7 @@ from server.model_list import DEFAULT
 from server.runner import RUN
 from server.speech import Mouth
 from server.texts import FILMER, MAKER, STRICT
-from server.thinking import form, used_tokens
+from server.thinking import form, text, used_tokens
 
 
 def free_card(step, why):
@@ -97,7 +97,7 @@ def create(n, q, step, kind, past, need=""):
         "changes_previous": {"type": "boolean"},
         "nudity_or_sex": {"type": "boolean"},
         "who": {"enum": ["nobody", "invented adult", "real named person", "child"]},
-        "title": {"type": "string"},
+        "title": text(60),
         "shape": {"enum": ["landscape", "portrait", "square"] if video else list(studio.SIZES)},
     }
     F |= (
@@ -108,17 +108,17 @@ def create(n, q, step, kind, past, need=""):
                 "maxItems": 6,
                 "items": {
                     "type": "object",
-                    "properties": {"picture": {"type": "string"}, "motion": {"type": "string"}},
+                    "properties": {"picture": text(1100), "motion": text(500)},
                     "required": ["picture", "motion"],
                     "additionalProperties": False,
                 },
             },
-            "sound": {"type": "string"},
-            "music": {"type": "string"},
-            "speech": {"type": "string"},
+            "sound": text(300),
+            "music": text(200),
+            "speech": text(600),
         }
         if video
-        else {"prompt": {"type": "string"}, "count": {"type": "integer", "minimum": 1, "maximum": 4}}
+        else {"prompt": text(1300), "count": {"type": "integer", "minimum": 1, "maximum": 4}}
     )
     a = form(
         n,
